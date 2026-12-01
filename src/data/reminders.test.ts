@@ -119,10 +119,10 @@ describe('Avisos por nivel', () => {
         plan.items.filter((item) => item.group === 'quest').length,
       ]
     }
-    // Hoy a mediodía ya pasó el aviso de la mañana: 7 noches, 6 mañanas + 7 noches, y 6 tardes + todo lo anterior…
+    // Hoy a mediodía ya pasó el aviso de la mañana. Desde pasado mañana (si no abres la app) hay uno solo al día.
     expect(counts.low).toEqual([7, 1])
-    expect(counts.medium).toEqual([13, 2])
-    expect(counts.high).toEqual([20, 4])
+    expect(counts.medium).toEqual([8, 2])
+    expect(counts.high).toEqual([10, 4])
     // Los avisos de misiones que vencen saltan en pantalla y llevan a la misión.
     const urgent = plan.items.find((item) => item.title.startsWith('⏰'))!
     expect(urgent).toMatchObject({ urgent: true, target: { kind: 'sideQuest' } })
@@ -149,6 +149,8 @@ describe('Avisos más personales', () => {
     })
     // Pasado mañana (si no abres la app) cambia de tono; y a los 4 días, más directo.
     expect(on(items, 2, 8)?.title).toBe('👀 ¿Todo bien?')
+    // Esos días, un solo aviso.
+    expect(items.filter((item) => item.at.getDate() === 2)).toHaveLength(1)
     expect(
       items
         .filter((item) => item.at.getDate() === 4)

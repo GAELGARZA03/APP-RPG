@@ -296,7 +296,9 @@ export async function getNotificationPlan(db: GameDatabase, now = new Date()) {
         const seed = `${day}${slot}`
         let message: Message
         const comeback = COMEBACK.filter((stage) => offset >= stage.from).at(-1)
-        if (comeback) message = pick(comeback.messages, context, seed)
+        // Si no abres la app, un solo aviso al día (el primero del nivel): insistir más molesta.
+        if (comeback && slot !== SLOTS_BY_LEVEL[level][0]) continue
+        if (comeback) message = pick(comeback.messages, context, day)
         else if (offset === 0 && fulfilledToday && slot === 'afternoon') continue
         else if (offset === 0 && fulfilledToday && slot === 'night') message = pick(CELEBRATIONS, context, seed)
         else if (offset === 0 && slot === 'night' && context.pending) message = MISSING
