@@ -3,6 +3,7 @@ import { BellRing, Check } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { db } from '../../data/appDb'
 import type { NotificationLevel, NotificationSettings } from '../../data/db'
+import { SLOTS_BY_LEVEL } from '../../data/gameStore'
 import { getNotificationSettings, saveNotificationSettings } from '../../data/settings'
 import {
   getExactAlarmGranted,
@@ -19,6 +20,7 @@ import { Button } from '../kit/Button'
 import { Card } from '../kit/Card'
 import { SettingRow, Switch } from '../kit/controls'
 import { cn } from '../kit/cn'
+import { TimeField } from '../kit/TimeField'
 
 interface DeviceStatus {
   permission: PermissionState
@@ -65,6 +67,8 @@ function PermissionRow(props: { label: string; description: string; ok: boolean 
     </SettingRow>
   )
 }
+
+const SLOT_LABELS = { morning: 'mañana', afternoon: 'tarde', night: 'noche' } as const
 
 const LEVELS: Array<{ id: NotificationLevel; label: string; hint: string }> = [
   {
@@ -158,6 +162,18 @@ export function RemindersPanel({ embedded, headingId }: { embedded?: boolean; he
           ))}
         </div>
         <p className="text-xs text-muted">{LEVELS.find((option) => option.id === level)?.hint}</p>
+        <div className="mt-1 flex flex-col gap-2">
+          {SLOTS_BY_LEVEL[level].map((slot) => (
+            <div key={slot} className="flex items-center justify-between gap-3 text-sm">
+              Aviso de la {SLOT_LABELS[slot]}
+              <TimeField
+                label={`Aviso de la ${SLOT_LABELS[slot]}`}
+                value={settings[slot]}
+                onChange={(value) => void save({ [slot]: value })}
+              />
+            </div>
+          ))}
+        </div>
       </fieldset>
       <p className="mb-2 text-xs text-muted">
         Los recordatorios de cada hábito y de las misiones con fecha llegan aunque esto esté apagado. Los de misiones

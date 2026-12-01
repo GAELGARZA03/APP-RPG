@@ -11,7 +11,7 @@ export {
 } from './store/shared'
 export { getMediaUsage, getVideoBlob } from './store/media'
 export { dueLabel, DUE_SOON_DAYS, getDueQuests } from './store/due'
-export { getNotificationPlan, NOTIFICATION_IDS } from './store/notificationPlan'
+export { getNotificationPlan, NOTIFICATION_IDS, SLOTS_BY_LEVEL } from './store/notificationPlan'
 export type { NotificationPlan, PlannedNotification } from './store/notificationPlan'
 export { clearInbox, countUnread, deleteInboxItem, getInbox, markInboxRead, syncInbox } from './store/inbox'
 export type { DueQuest } from './store/due'

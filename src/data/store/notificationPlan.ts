@@ -7,6 +7,7 @@ import { getNotificationSettings } from '../settings'
 import { daysBetween, dueMoment } from './due'
 import { getReminderPlan } from './habits'
 import { getHud } from './hud'
+import { isScheduledOn } from './shared'
 
 export interface PlannedNotification {
   id: number
@@ -29,13 +30,21 @@ export const NOTIFICATION_IDS = {
 /** Días hacia adelante que se programan (se reprograman cada vez que abres la app o cambia algo). */
 const PLAN_DAYS = 7
 
-const SLOTS_BY_LEVEL: Record<NotificationLevel, Array<'morning' | 'afternoon' | 'night'>> = {
+export const SLOTS_BY_LEVEL: Record<NotificationLevel, Array<'morning' | 'afternoon' | 'night'>> = {
   low: ['night'],
   medium: ['morning', 'night'],
   high: ['morning', 'afternoon', 'night'],
 }
 
-type Context = { streak: number; campaign: string | null; due: number }
+type Context = {
+  streak: number
+  campaign: string | null
+  due: number
+  /** Hábitos que tocan ese día y aún no marcas («Minoxidil, Leer y Correr»). */
+  pending: string
+  /** Días desde que abriste la app (los avisos de pasado mañana en adelante solo llegan si no la abres). */
+  days: number
+}
 type Message = { title: string; body: string; when?: (context: Context) => boolean }
 
 /** Mensajes de cada momento del día. Algunos solo salen si tienen sentido (con racha, con campaña…). */
@@ -53,6 +62,7 @@ const MESSAGES: Record<'morning' | 'afternoon' | 'night', Message[]> = {
       when: (context) => context.campaign !== null,
     },
     { title: '🧙 El gremio pregunta por ti', body: 'Dicen que hoy es buen día para subir de nivel.' },
+    { title: '📋 Hoy te tocan', body: '{pending}. ¡A darle!', when: (context) => context.pending !== '' },
     {
       title: '⏰ Tienes {due} con fecha cerca',
       body: 'Revisa «Por vencer» en Hoy y ataca la más urgente.',
@@ -81,6 +91,67 @@ const MESSAGES: Record<'morning' | 'afternoon' | 'night', Message[]> = {
   ],
 }
 
+/** La noche, si ese día ya avanzaste algo: en vez de presionar, felicita. */
+const CELEBRATIONS: Message[] = [
+  { title: '✅ Día cumplido', body: 'Ya avanzaste hoy: tu racha de {streak} días sigue viva. Descansa.' },
+  { title: '🏆 Buen trabajo hoy', body: 'Si te sobra energía, escribe en tu diario lo épico del día.' },
+  { title: '🌙 Misión cumplida', body: 'Hoy sí le diste. Mañana, otra victoria pequeña.' },
+]
+
+/** La noche, si te faltan hábitos de hoy: los nombra. */
+const MISSING: Message = { title: '🌙 Te faltan', body: '{pending}. Antes de las 4:00 a. m. todavía cuenta como hoy.' }
+
+/**
+ * Si no abres la app, los avisos de pasado mañana en adelante cambian de tono (al abrirla se reprograma todo).
+ * Más días sin verte, más directos.
+ */
+const COMEBACK: Array<{ from: number; messages: Message[] }> = [
+  {
+    from: 2,
+    messages: [
+      {
+        title: '👀 ¿Todo bien?',
+        body: 'Hace 2 días que no pasas por aquí. Hoy te tocan {pending}.',
+        when: (c) => c.pending !== '',
+      },
+      { title: '👀 ¿Todo bien?', body: 'Hace 2 días que no pasas por aquí. Una victoria pequeña basta para volver.' },
+    ],
+  },
+  {
+    from: 3,
+    messages: [
+      { title: '🔥 Tu racha está en peligro', body: 'Tres días sin verte. Abre la app y marca aunque sea una cosa.' },
+      {
+        title: '⚔️ «{campaign}» te extraña',
+        body: 'Tres días sin avanzarle. Una misión corta y vuelves al juego.',
+        when: (c) => c.campaign !== null,
+      },
+    ],
+  },
+  {
+    from: 4,
+    messages: [
+      { title: '🧙 El gremio te extraña', body: 'Hace {days} días que no te vemos. Tu aventura sigue en pausa.' },
+      {
+        title: '🗺️ ¿Volvemos?',
+        body: 'Volver es más fácil de lo que crees: empieza por la versión mínima de un hábito.',
+      },
+      {
+        title: '📜 Hace {days} días…',
+        body: '…que «{campaign}» espera a su héroe. ¿Retomamos?',
+        when: (c) => c.campaign !== null,
+      },
+    ],
+  },
+]
+
+/** «Minoxidil», «Minoxidil y Leer», «Minoxidil, Leer y Correr», «Minoxidil, Leer y 3 más». */
+export function namesList(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  if (names.length <= 3) return `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`
+  return `${names.slice(0, 2).join(', ')} y ${names.length - 2} más`
+}
+
 const HABIT_BODIES = [
   'Tu hábito de hoy te espera. Márcalo en la app para cuidar tu racha.',
   'Es la hora. Hazlo aunque sea en su versión mínima: cuenta igual.',
@@ -99,6 +170,13 @@ const fill = (text: string, context: Context) =>
     .replace('{streak}', String(context.streak))
     .replace('{campaign}', context.campaign ?? '')
     .replace('{due}', `${context.due} ${context.due === 1 ? 'misión' : 'misiones'}`)
+    .replace('{pending}', context.pending)
+    .replace('{days}', String(context.days))
+
+const pick = (messages: Message[], context: Context, seed: string) => {
+  const options = messages.filter((message) => !message.when || message.when(context))
+  return options[hash(seed) % options.length]
+}
 
 function at(day: GameDay, time: string): Date {
   const [year, month, date] = day.split('-').map(Number)
@@ -189,19 +267,40 @@ export async function getNotificationPlan(db: GameDatabase, now = new Date()) {
     const active = campaigns.find((campaign) =>
       quests.some((quest) => quest.campaignId === campaign.id && !isResolved(quest)),
     )
-    const context: Context = {
+    // Qué hábitos tocan cada día (los de hoy, sin los que ya marcaste). Los de «N veces por semana» no se nombran.
+    const habits = (await db.habits.toArray())
+      .filter((habit) => habit.archivedDay === null && habit.frequency.kind !== 'timesPerWeek')
+      .sort((a, b) => a.order - b.order)
+    const markedToday = new Set((await db.habitLogs.where('day').equals(today).toArray()).map((log) => log.habitId))
+    const pendingOn = (day: GameDay) =>
+      namesList(
+        habits
+          .filter((habit) => isScheduledOn(habit, day) && !(day === today && markedToday.has(habit.id)))
+          .map((habit) => habit.title),
+      )
+    // ¿Ya avanzaste algo hoy? Entonces la noche felicita y la tarde no insiste.
+    const fulfilledToday = (await db.xpEvents.where('day').equals(today).count()) > 0
+    const base = {
       streak: hud.streak,
       campaign: active?.title ?? null,
       due: open.filter((quest) => daysBetween(today, quest.due!.day) <= 2).length,
     }
+
     let nudgeId: number = NOTIFICATION_IDS.nudge.from
     for (let offset = 0; offset < PLAN_DAYS; offset++) {
       const day = addDays(today, offset)
+      const context: Context = { ...base, pending: pendingOn(day), days: offset }
       for (const slot of SLOTS_BY_LEVEL[level]) {
         const date = at(day, settings[slot])
         if (date <= now || nudgeId > NOTIFICATION_IDS.nudge.to) continue
-        const options = MESSAGES[slot].filter((message) => !message.when || message.when(context))
-        const message = options[hash(`${day}${slot}`) % options.length]
+        const seed = `${day}${slot}`
+        let message: Message
+        const comeback = COMEBACK.filter((stage) => offset >= stage.from).at(-1)
+        if (comeback) message = pick(comeback.messages, context, seed)
+        else if (offset === 0 && fulfilledToday && slot === 'afternoon') continue
+        else if (offset === 0 && fulfilledToday && slot === 'night') message = pick(CELEBRATIONS, context, seed)
+        else if (offset === 0 && slot === 'night' && context.pending) message = MISSING
+        else message = pick(MESSAGES[slot], context, seed)
         items.push({
           id: nudgeId++,
           group: 'nudge',

@@ -132,6 +132,38 @@ describe('Avisos por nivel', () => {
   })
 })
 
+describe('Avisos más personales', () => {
+  it('nombran lo que falta, felicitan si ya cumpliste y cambian de tono si no abres la app', async () => {
+    const minoxidil = await createHabit(db, { title: 'Minoxidil', difficulty: 1 }, new Date(2026, 10, 20, 12))
+    await createHabit(db, { title: 'Leer', difficulty: 1 }, new Date(2026, 10, 20, 12))
+    await saveNotificationSettings(db, { enabled: true, level: 'high', night: '21:30' })
+    const nudges = async () => (await getNotificationPlan(db, NOW)).items.filter((item) => item.group === 'nudge')
+    const on = (items: Awaited<ReturnType<typeof nudges>>, day: number, hour: number) =>
+      items.find((item) => item.at.getDate() === day && item.at.getHours() === hour)
+
+    let items = await nudges()
+    // La noche de hoy nombra lo que falta, a la hora elegida (9:30 p. m.).
+    expect(on(items, 30, 21)).toMatchObject({
+      title: '🌙 Te faltan',
+      body: expect.stringContaining('Minoxidil y Leer'),
+    })
+    // Pasado mañana (si no abres la app) cambia de tono; y a los 4 días, más directo.
+    expect(on(items, 2, 8)?.title).toBe('👀 ¿Todo bien?')
+    expect(
+      items
+        .filter((item) => item.at.getDate() === 4)
+        .map((item) => `${item.title} ${item.body}`)
+        .join(' '),
+    ).toMatch(/4 días|Volvemos|extraña/)
+
+    // Ya avanzaste hoy: la tarde no insiste y la noche felicita.
+    await setHabitState(db, minoxidil.id, TODAY, 'done', NOW)
+    items = await nudges()
+    expect(on(items, 30, 15)).toBeUndefined()
+    expect(['✅ Día cumplido', '🏆 Buen trabajo hoy', '🌙 Misión cumplida']).toContain(on(items, 30, 21)?.title)
+  })
+})
+
 describe('Centro de notificaciones', () => {
   it('guarda lo que llegó; lo futuro se reemplaza al reprogramar', async () => {
     const item = (hour: number, title: string) => ({
