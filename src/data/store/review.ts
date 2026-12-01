@@ -19,7 +19,10 @@ export function weekStartOf(day: GameDay): GameDay {
 }
 
 function daysBetween(from: GameDay, to: GameDay): number {
-  const toTime = (day: GameDay) => Date.UTC(...(day.split('-').map(Number) as [number, number, number]))
+  const toTime = (day: GameDay) => {
+    const [year, month, date] = day.split('-').map(Number)
+    return Date.UTC(year, month - 1, date)
+  }
   return Math.round((toTime(to) - toTime(from)) / 86_400_000)
 }
 

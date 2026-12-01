@@ -148,6 +148,14 @@ export interface SideQuest extends TaskDetail {
   sessionDays?: GameDay[]
   /** Día de los objetivos marcados (en las misiones de práctica, cada sesión empieza de cero). */
   stepsDay?: GameDay
+  /** Fecha límite que pone el jugador (opcional), con hora si quiere. */
+  due?: QuestDue
+}
+
+export interface QuestDue {
+  day: GameDay
+  /** HH:MM; sin hora, vence al terminar el día. */
+  time?: string
 }
 
 /** Reto pequeño generado una vez por día de juego. Su `id` es el día, así nunca hay dos. */
@@ -334,10 +342,33 @@ export interface Player {
 export interface NotificationSettings {
   id: 'notifications'
   enabled: boolean
+  /** Qué tanto avisa la app: bajo (1 al día), medio (2) o alto (3, y más avisos de misiones por vencer). */
+  level?: NotificationLevel
   morning: string
   afternoon: string
   night: string
   weeklyBackupReminder: boolean
+}
+
+export type NotificationLevel = 'low' | 'medium' | 'high'
+
+/** A dónde lleva una notificación al tocarla. */
+export type NotificationTarget = { kind: 'habit' | 'sideQuest' | 'daily'; id: string } | { kind: 'today' }
+
+/**
+ * Centro de notificaciones: cada aviso que se programa queda aquí con su hora. Los que ya llegaron (`at` en el
+ * pasado) se muestran hasta que el jugador los borra; los futuros se reemplazan al reprogramar.
+ */
+export interface InboxItem {
+  id: string
+  /** Grupo de avisos que se reprograman juntos. */
+  group: 'habit' | 'quest' | 'nudge'
+  notificationId: number
+  at: number
+  title: string
+  body: string
+  target: NotificationTarget
+  read?: boolean
 }
 
 export interface BackupInfo {
@@ -393,6 +424,7 @@ export class GameDatabase extends Dexie {
   redemptions!: EntityTable<Redemption, 'id'>
   routeItems!: EntityTable<RouteItem, 'id'>
   media!: EntityTable<MediaFile, 'id'>
+  inbox!: EntityTable<InboxItem, 'id'>
 
   constructor(name = 'real-life-rpg') {
     super(name)
@@ -489,6 +521,8 @@ export class GameDatabase extends Dexie {
             delete note.photo
           })
       })
+    // v12: centro de notificaciones (no viaja en el respaldo).
+    this.version(12).stores({ inbox: 'id, at, group' })
   }
 }
 

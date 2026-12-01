@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { BellRing, Check } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { db } from '../../data/appDb'
-import type { NotificationSettings } from '../../data/db'
+import type { NotificationLevel, NotificationSettings } from '../../data/db'
 import { getNotificationSettings, saveNotificationSettings } from '../../data/settings'
 import {
   getExactAlarmGranted,
@@ -18,7 +18,6 @@ import { Badge } from '../kit/Badge'
 import { Button } from '../kit/Button'
 import { Card } from '../kit/Card'
 import { SettingRow, Switch } from '../kit/controls'
-import { TimeField } from '../kit/TimeField'
 import { cn } from '../kit/cn'
 
 interface DeviceStatus {
@@ -67,10 +66,22 @@ function PermissionRow(props: { label: string; description: string; ok: boolean 
   )
 }
 
-const TIMES: Array<{ key: 'morning' | 'afternoon' | 'night'; label: string }> = [
-  { key: 'morning', label: 'Mañana' },
-  { key: 'afternoon', label: 'Tarde' },
-  { key: 'night', label: 'Noche' },
+const LEVELS: Array<{ id: NotificationLevel; label: string; hint: string }> = [
+  {
+    id: 'low',
+    label: 'Bajo',
+    hint: '1 aviso al día, en la noche. Misiones con fecha: solo cuando vencen.',
+  },
+  {
+    id: 'medium',
+    label: 'Medio',
+    hint: '2 al día, mañana y noche. Misiones con fecha: el día antes y cuando vencen.',
+  },
+  {
+    id: 'high',
+    label: 'Alto',
+    hint: '3 al día, mañana, tarde y noche. Misiones con fecha: el día antes, 2 horas antes, al vencer y si se te pasan.',
+  },
 ]
 
 export function RemindersPanel({ embedded, headingId }: { embedded?: boolean; headingId?: string } = {}) {
@@ -111,11 +122,12 @@ export function RemindersPanel({ embedded, headingId }: { embedded?: boolean; he
   }
 
   const permissionLost = settings.enabled && status.permission !== 'granted'
+  const level = settings.level ?? 'medium'
 
   return (
     <Card embedded={embedded} headingId={headingId} label="Recordatorios" icon={BellRing}>
-      <SettingRow label="Trilogía diaria" description="Avisos en la mañana, la tarde y la noche">
-        <Switch label="Trilogía diaria" checked={settings.enabled} onChange={(checked) => void toggle(checked)} />
+      <SettingRow label="Avisos de la app" description="Empujoncitos que cambian cada día para que no se te pase">
+        <Switch label="Avisos de la app" checked={settings.enabled} onChange={(checked) => void toggle(checked)} />
       </SettingRow>
 
       {permissionLost && (
@@ -124,17 +136,34 @@ export function RemindersPanel({ embedded, headingId }: { embedded?: boolean; he
         </p>
       )}
 
-      <div className="my-2 flex flex-col gap-2">
-        {TIMES.map(({ key, label }) => (
-          <div
-            key={key}
-            className={cn('flex items-center justify-between gap-3 text-sm', !settings.enabled && 'opacity-50')}
-          >
-            {label}
-            <TimeField label={label} value={settings[key]} onChange={(value) => void save({ [key]: value })} />
-          </div>
-        ))}
-      </div>
+      <fieldset className={cn('my-2 flex flex-col gap-2', !settings.enabled && 'opacity-50')}>
+        <legend className="mb-1.5 text-xs font-medium text-muted">¿Qué tanto te avisa la app?</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {LEVELS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              disabled={!settings.enabled}
+              aria-pressed={level === option.id}
+              onClick={() => void save({ level: option.id })}
+              className={cn(
+                'min-h-11 rounded-xl border font-display text-sm font-semibold',
+                level === option.id
+                  ? 'border-signal bg-signal text-on-signal'
+                  : 'border-white/[0.08] bg-void/50 text-muted',
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted">{LEVELS.find((option) => option.id === level)?.hint}</p>
+      </fieldset>
+      <p className="mb-2 text-xs text-muted">
+        Los recordatorios de cada hábito y de las misiones con fecha llegan aunque esto esté apagado. Los de misiones
+        por vencer saltan en pantalla; si no lo hacen, actívalo en Android: Ajustes › Notificaciones › Real Life RPG ›
+        Misiones por vencer.
+      </p>
 
       <SettingRow label="Respaldo semanal" description="Domingo a las 20:00">
         <Switch

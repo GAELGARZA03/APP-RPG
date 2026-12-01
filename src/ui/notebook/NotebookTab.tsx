@@ -128,7 +128,8 @@ export function NotebookTab(props: {
 
   async function toggle(habit: NotebookHabit, cell: NotebookCell) {
     if (!cell.scheduled || cell.access === 'none') return
-    const xp = await setHabitState(db, habit.id, cell.day, nextHabitState(cell.state))
+    // Un «no hecho» automático no está guardado: tocarlo lo marca como hecho.
+    const xp = await setHabitState(db, habit.id, cell.day, nextHabitState(cell.auto ? null : cell.state))
     haptic('tap')
     if (xp && xp > 0) props.onOutcome({ ok: true, xp }, { kind: 'habit', id: habit.id }, false)
   }
@@ -356,7 +357,7 @@ function Cell(props: { habit: NotebookHabit; cell: NotebookCell; size: View; tod
   const disabled = !cell.scheduled || cell.access === 'none'
   const label = !cell.scheduled
     ? `${habit.title}: no toca el día ${dayNumber(cell.day)}`
-    : `${habit.title}, día ${dayNumber(cell.day)}: ${cell.state ? STATE_LABEL[cell.state] : 'sin registrar'}`
+    : `${habit.title}, día ${dayNumber(cell.day)}: ${cell.state ? STATE_LABEL[cell.state] : 'sin registrar'}${cell.auto ? ' (sin registrar a tiempo)' : ''}`
 
   return (
     <div
@@ -386,7 +387,8 @@ function Cell(props: { habit: NotebookHabit; cell: NotebookCell; size: View; tod
           cell.scheduled && cell.state === null && cell.access === 'none' && 'border-white/[0.06]',
           cell.state === 'done' && 'border-signal bg-signal text-on-signal',
           cell.state === 'half' && 'border-signal text-signal',
-          cell.state === 'missed' && 'border-ember/50 text-ember',
+          cell.state === 'missed' && !cell.auto && 'border-ember/50 text-ember',
+          cell.auto && 'border-dashed border-ember/40 text-ember/70',
           props.today && cell.scheduled && cell.state === null && 'border-signal/60',
         )}
       >

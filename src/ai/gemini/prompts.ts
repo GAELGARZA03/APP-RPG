@@ -97,7 +97,7 @@ Reglas para cada misión:
 - steps: de 1 a 3 objetivos medibles con cantidades o tiempos.
 - difficulty: 1 (unos 15 minutos) o 2 (hasta 30 minutos).
 - estimate: el tiempo, por ejemplo "20 min".
-- skill: el nombre exacto de una de las habilidades que te doy, o vacío si no aplica.
+- skill: en la de tipo "campaign", el nombre exacto de una de las habilidades que te doy. En la "habit", solo si el hábito pertenece claramente a esa habilidad; si no, vacío. En la "free", siempre vacío.
 - kind: "campaign", "habit" o "free".
 
 ${principlesPrompt('daily')}

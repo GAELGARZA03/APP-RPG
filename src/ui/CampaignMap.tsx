@@ -6,6 +6,7 @@ import {
   Crown,
   FastForward,
   Flag,
+  AlarmClock,
   ListChecks,
   Repeat,
   LoaderCircle,
@@ -32,6 +33,7 @@ import {
   type CampaignView,
   type QuestView,
   type TaskRef,
+  dueLabel,
 } from '../data/gameStore'
 import { gameDayOf } from '../game/gameDay'
 import { haptic } from '../platform/haptics'
@@ -221,7 +223,18 @@ function ActPath(props: {
               >
                 {quest.title}
               </span>
-              <span className="flex items-center gap-1.5">
+              {quest.due && state !== 'done' && (
+                <span
+                  className={cn(
+                    'flex items-center gap-1 text-[11px] font-semibold',
+                    quest.due.day < gameDayOf(new Date()) ? 'text-ember' : 'text-info',
+                  )}
+                >
+                  <AlarmClock aria-hidden className="size-3 shrink-0" />
+                  {dueLabel(quest.due, gameDayOf(new Date()))}
+                </span>
+              )}
+              <span className={cn('flex flex-wrap items-center gap-1.5', labelLeft && 'justify-end')}>
                 <Badge tone={state === 'locked' ? 'muted' : quest.boss ? 'ember' : 'signal'}>+{quest.xp} XP</Badge>
                 {(quest.sessions ?? 1) > 1 && !quest.boss && state !== 'locked' ? (
                   <Badge tone={(quest.sessionDays?.length ?? 0) > 0 ? 'info' : 'muted'}>

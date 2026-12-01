@@ -165,7 +165,7 @@ export async function deleteCampaign(db: GameDatabase, id: string, now = new Dat
  * No toca la API key, los modelos, el perfil ni los recordatorios.
  */
 export async function resetProgress(db: GameDatabase, options: { keepHabits: boolean }): Promise<void> {
-  await db.transaction('rw', [...allTables(db), db.settings], async () => {
+  await db.transaction('rw', [...allTables(db), db.settings, db.inbox], async () => {
     await Promise.all(
       [
         db.campaigns,
@@ -183,6 +183,7 @@ export async function resetProgress(db: GameDatabase, options: { keepHabits: boo
         db.redemptions,
         db.routeItems,
         db.media,
+        db.inbox,
       ].map((table) => table.clear()),
     )
     if (options.keepHabits) {

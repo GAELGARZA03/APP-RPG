@@ -262,6 +262,24 @@ export interface NotebookCell {
   state: HabitState | null
   scheduled: boolean
   access: DayAccess
+  /** «No hecho» puesto por la app: pasaron 2 días sin registrarlo. Tocarlo lo marca como hecho. */
+  auto?: boolean
+}
+
+/** Días para marcar un hábito antes de que cuente como no hecho: el mismo día y el siguiente. */
+export const AUTO_MISSED_AFTER_DAYS = 2
+
+/**
+ * Un día que tocaba y quedó sin registrar se da por no hecho cuando ya pasaron 2 días. No se guarda: se puede
+ * marcar después. En «N veces por semana» no aplica, porque no hacerlo un día cualquiera es normal.
+ */
+export function isAutoMissed(habit: Habit, day: GameDay, today: GameDay, state: HabitState | null | undefined) {
+  return (
+    !state &&
+    habit.frequency.kind !== 'timesPerWeek' &&
+    day <= addDays(today, -AUTO_MISSED_AFTER_DAYS) &&
+    isScheduledOn(habit, day)
+  )
 }
 
 /** Libreta de un mes (`YYYY-MM`): un renglón por día y una columna por hábito. */
@@ -295,12 +313,16 @@ export async function getHabitGrid(db: GameDatabase, first: GameDay, last: GameD
       days: days.map((day) => ({ day, weekday: weekdayOf(day), isToday: day === today, future: day > today })),
       habits: habits.map((habit) => {
         const byDay = new Map(logs.filter((log) => log.habitId === habit.id).map((log) => [log.day, log.state]))
-        const cells: NotebookCell[] = days.map((day) => ({
-          day,
-          state: byDay.get(day) ?? null,
-          scheduled: isScheduledOn(habit, day),
-          access: dayAccess(day, today),
-        }))
+        const cells: NotebookCell[] = days.map((day) => {
+          const auto = isAutoMissed(habit, day, today, byDay.get(day))
+          return {
+            day,
+            state: auto ? 'missed' : (byDay.get(day) ?? null),
+            scheduled: isScheduledOn(habit, day),
+            access: dayAccess(day, today),
+            ...(auto ? { auto: true } : {}),
+          }
+        })
         // Cumplimiento del rango hasta hoy: «a medias» cuenta la mitad; hoy solo cuenta si ya se registró.
         const counted = cells.filter(
           (cell) => cell.scheduled && (cell.day < today || (cell.day === today && cell.state)),

@@ -2,6 +2,7 @@ import { App as NativeApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
+  Bell,
   BellRing,
   ChevronRight,
   Flame,
@@ -24,7 +25,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { toast, Toaster } from 'sonner'
 import { generateNextAct } from './ai/actRunner'
 import { db } from './data/appDb'
-import type { Habit, Campaign, SideQuest } from './data/db'
+import type { Habit, Campaign, NotificationTarget, SideQuest } from './data/db'
 import type { GameDay } from './game/gameDay'
 import {
   archiveHabit,
@@ -35,7 +36,9 @@ import {
   deleteCampaign,
   deleteSideQuest,
   getHud,
-  getReminderPlan,
+  countUnread,
+  getNotificationPlan,
+  syncInbox,
   renameCampaign,
   updateHabit,
   getTaskDetail,
@@ -50,7 +53,8 @@ import { effectiveCosmetics, THEMES, titleName, unlocksBetween } from './game/co
 import { goldForXp } from './game/rules'
 import { haptic, setHapticsEnabled } from './platform/haptics'
 import { isTestBuild } from './platform/build'
-import { applyNotificationSettings, notificationsSupported, scheduleHabitReminders } from './platform/notifications'
+import { notificationsSupported, syncNotifications } from './platform/notifications'
+import { LocalNotifications } from '@capacitor/local-notifications'
 import { ActCelebration } from './ui/ActCelebration'
 import { runBack } from './ui/backStack'
 import { FormSheet, type FormSheetProps } from './ui/FormSheet'
@@ -64,6 +68,7 @@ import {
   ReviewSheet,
   ShopScreen,
   HabitDetailScreen,
+  InboxScreen,
   LibraryScreen,
   RouteScreen,
   SkillTreeScreen,
@@ -114,6 +119,7 @@ type FullScreen =
   | { kind: 'route' }
   | { kind: 'library' }
   | { kind: 'habit'; habitId: string }
+  | { kind: 'inbox' }
 
 type FormSheetKind = Exclude<Sheet, { kind: 'generate' | 'settings' | 'profile' | 'review' | 'habits' }>
 
@@ -169,6 +175,7 @@ function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
         submitLabel: 'Crear',
         initialDifficulty: 2,
         withDetails: true,
+        quest: {},
         onSubmit: async (values) =>
           void (await createSideQuest(db, {
             ...values,
@@ -177,13 +184,14 @@ function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
       }
     case 'editQuest':
       return {
-        heading: 'Editar Side Quest',
+        heading: sheet.quest.campaignId ? 'Editar misión' : 'Editar Side Quest',
         submitLabel: 'Guardar',
         initialTitle: sheet.quest.title,
         initialDifficulty: sheet.quest.difficulty,
         withDetails: true,
         initialDescription: sheet.quest.description,
         initialSteps: sheet.quest.steps,
+        quest: { due: sheet.quest.due },
         onSubmit: (values) => updateSideQuest(db, sheet.quest.id, values),
         danger: {
           label: 'Borrar Side Quest',
@@ -235,6 +243,16 @@ export function App() {
     const initial = await getTaskDetail(db, ref, today)
     if (initial) setDetail({ ref, initial })
   }
+
+  /** Lo que abre una notificación (desde Android o desde el centro de notificaciones). */
+  function openTarget(target: NotificationTarget) {
+    setScreen(null)
+    setTab('today')
+    if (target.kind !== 'today') void openDetail(target)
+  }
+  // El listener de Android se registra una vez: así siempre usa la versión más reciente de `openTarget`.
+  const openTargetRef = useRef(openTarget)
+  openTargetRef.current = openTarget
 
   /** Respuesta a completar, saltar o marcar un objetivo: aviso, sonido, vibración y celebración de acto. */
   function handleOutcome(outcome: Outcome, ref: TaskRef, fromDetail: boolean) {
@@ -358,27 +376,55 @@ export function App() {
     window.scrollTo({ top: 0 })
   }, [tab])
 
-  // Recordatorios por hábito: se reprograman cada vez que cambia un hábito o se marca uno (el de hoy se cancela).
-  const reminderPlan = useLiveQuery(() => getReminderPlan(db), [today])
-  const reminderKey = reminderPlan
-    ? JSON.stringify(reminderPlan.map((item) => [item.title, item.emoji, item.at.map((date) => date.getTime())]))
-    : null
-  // En la app de pruebas no suenan a menos que actives las notificaciones en Ajustes: así sus datos de prueba
+  // Avisos (hábitos, misiones con fecha y empujoncitos del día): se reprograman cuando cambia algo o al volver
+  // a la app, y quedan anotados en el centro de notificaciones.
+  const [planTick, setPlanTick] = useState(0)
+  useEffect(() => {
+    const refresh = () => document.visibilityState === 'visible' && setPlanTick((value) => value + 1)
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [])
+  const notificationPlan = useLiveQuery(() => getNotificationPlan(db, new Date()), [today, planTick])
+  // En la app de pruebas no suena nada a menos que actives los avisos en Ajustes: así sus datos de prueba
   // no te mandan avisos como si fueran tu app.
   const [testBuild, setTestBuild] = useState<boolean | null>(null)
   useEffect(() => {
     void isTestBuild().then(setTestBuild)
   }, [])
-  const notificationsOn = notificationSettings?.enabled ?? false
+  const muted = testBuild === true && notificationPlan?.enabled === false
+  const planKey = notificationPlan
+    ? JSON.stringify([
+        muted,
+        notificationPlan.backup,
+        notificationPlan.done,
+        notificationPlan.items.map((item) => [item.id, item.at.getTime(), item.title, item.urgent]),
+      ])
+    : null
   useEffect(() => {
-    if (!reminderPlan || testBuild === null) return
-    scheduleHabitReminders(testBuild && !notificationsOn ? [] : reminderPlan).catch(console.error)
-  }, [reminderKey, testBuild, notificationsOn])
+    if (!notificationPlan || testBuild === null) return
+    const plan = muted ? { items: [], backup: false, done: notificationPlan.done } : notificationPlan
+    syncNotifications(plan).catch(console.error)
+    syncInbox(db, plan.items).catch(console.error)
+  }, [planKey, testBuild])
 
-  // Mantiene los recordatorios programados al día con los ajustes guardados.
+  // Avisos que ya llegaron y no has visto: el número de la campana. Se revisa cada minuto (llegan con la hora).
+  const [minuteTick, setMinuteTick] = useState(0)
   useEffect(() => {
-    if (notificationSettings) applyNotificationSettings(notificationSettings).catch(console.error)
-  }, [notificationSettings])
+    const timer = setInterval(() => setMinuteTick((value) => value + 1), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const unread = useLiveQuery(() => countUnread(db, new Date()), [minuteTick, planTick])
+
+  // Tocar una notificación abre lo que avisa (la misión, el hábito o Hoy) y la marca como vista.
+  useEffect(() => {
+    if (!notificationsSupported) return
+    const listener = LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
+      const extra = notification.extra as { target?: NotificationTarget; inboxId?: string } | undefined
+      if (extra?.inboxId) void db.inbox.update(extra.inboxId, { read: true })
+      if (extra?.target) openTargetRef.current(extra.target)
+    })
+    return () => void listener.then((handle) => handle.remove())
+  }, [])
 
   // Botón atrás de Android: primero lo más reciente (un paso del generador, una foto, un panel),
   // luego la hoja, el detalle y la pantalla completa; al final vuelve a "Hoy" o minimiza la app.
@@ -409,7 +455,7 @@ export function App() {
         inert={covered}
         className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+6.5rem)]"
       >
-        <header className="flex items-center py-1">
+        <header className="flex items-center justify-between py-1">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
@@ -418,6 +464,19 @@ export function App() {
           >
             <Logo />
             <Menu aria-hidden className="size-4 text-muted" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setScreen({ kind: 'inbox' })}
+            aria-label={unread ? `Notificaciones: ${unread} sin ver` : 'Notificaciones'}
+            className="relative -mr-1 grid size-11 place-items-center rounded-full text-muted active:bg-raised"
+          >
+            <Bell aria-hidden className="size-5" />
+            {unread ? (
+              <span className="absolute top-1.5 right-1 grid min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[10px] leading-[18px] font-bold text-white tabular-nums">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            ) : null}
           </button>
         </header>
 
@@ -591,6 +650,11 @@ export function App() {
             onClose={closeScreen}
             onEdit={(habit) => setSheet({ kind: 'editHabit', habit })}
           />
+        </Suspense>
+      )}
+      {screen?.kind === 'inbox' && (
+        <Suspense fallback={null}>
+          <InboxScreen onClose={closeScreen} onOpen={openTarget} />
         </Suspense>
       )}
       {screen?.kind === 'library' && (

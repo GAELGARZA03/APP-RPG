@@ -25,6 +25,7 @@ import { db } from '../../data/appDb'
 import type { Habit } from '../../data/db'
 import { formatClock, getHabitStats, MIN_TIME_SAMPLES, type HabitInsight } from '../../data/gameStore'
 import { addDays, weekdayOf, type GameDay } from '../../game/gameDay'
+import { isAutoMissed } from '../../data/store/habits'
 import { isScheduledOn } from '../../data/store/shared'
 import { Button } from '../kit/Button'
 import { cardSurface, SectionLabel } from '../kit/Card'
@@ -282,7 +283,8 @@ function HabitCalendar(props: {
           <span key={`vacío-${index}`} />
         ))}
         {days.map((day) => {
-          const state = logs.get(day)
+          // Sin registrar después de 2 días cuenta como no hecho (igual que en la libreta).
+          const state = logs.get(day) ?? (isAutoMissed(habit, day, today, null) ? 'missed' : undefined)
           const scheduled = isScheduledOn(habit, day)
           const past = day < today
           const label =

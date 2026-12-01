@@ -1,7 +1,7 @@
 // Misiones (side quests): crear, completar respetando el bloqueo de actos, saltar y deshacer.
 import { gameDayOf } from '../../game/gameDay'
 import { campaignState, isResolved, questXp, sessionXp } from '../../game/rules'
-import type { GameDatabase, SideQuest } from '../db'
+import type { GameDatabase, QuestDue, SideQuest } from '../db'
 import {
   type ActCompletion,
   FAILED,
@@ -22,7 +22,7 @@ export async function addQuest(db: GameDatabase, fields: Omit<SideQuest, 'id' | 
 
 export async function createSideQuest(
   db: GameDatabase,
-  input: TaskInput & { campaignId?: string | null },
+  input: TaskInput & { campaignId?: string | null; due?: QuestDue | null },
   now = new Date(),
 ): Promise<SideQuest> {
   return db.transaction('rw', db.campaigns, db.sideQuests, async () => {
@@ -54,6 +54,7 @@ export async function createSideQuest(
       ...(input.why ? { why: input.why } : {}),
       ...(input.tip ? { tip: input.tip } : {}),
       ...(input.skillId ? { skillId: input.skillId } : {}),
+      ...(input.due ? { due: input.due } : {}),
       ...(actId ? { actId } : {}),
       campaignId,
       createdAt: now.getTime(),
@@ -62,10 +63,16 @@ export async function createSideQuest(
   })
 }
 
-export async function updateSideQuest(db: GameDatabase, id: string, changes: TaskChanges): Promise<void> {
+export async function updateSideQuest(
+  db: GameDatabase,
+  id: string,
+  { due, ...rest }: TaskChanges & { due?: QuestDue | null },
+): Promise<void> {
   await db.transaction('rw', db.sideQuests, async () => {
     const quest = await db.sideQuests.get(id)
     if (!quest) return
+    // `due: null` quita la fecha límite; sin `due`, se conserva la que había.
+    const changes: Partial<SideQuest> = { ...rest, ...(due !== undefined ? { due: due ?? undefined } : {}) }
     // Si cambian los objetivos, las casillas se ajustan: todas si ya estaba completada, ninguna si no.
     const stepsChanged = changes.steps && JSON.stringify(changes.steps) !== JSON.stringify(quest.steps ?? [])
     await db.sideQuests.update(

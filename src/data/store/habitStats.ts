@@ -2,7 +2,7 @@
 // Todo se calcula en el teléfono con los registros: no llama a la IA.
 import { addDays, gameDayOf, weekdayOf, type GameDay } from '../../game/gameDay'
 import type { GameDatabase, Habit, HabitLog, HabitState } from '../db'
-import { habitStreak, weekCount } from './habits'
+import { habitStreak, isAutoMissed, weekCount } from './habits'
 import { isScheduledOn } from './shared'
 
 export const WEEKDAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos']
@@ -66,7 +66,7 @@ export function computeStats(habit: Habit, rows: HabitLog[], today: GameDay) {
     scheduled += 1
     if (state === 'done') done += 1
     else if (state === 'half') half += 1
-    else if (state === 'missed') missed += 1
+    else if (state === 'missed' || isAutoMissed(habit, day, today, state)) missed += 1
     else unregistered += 1
     weekdays[weekdayOf(day)].scheduled += 1
     weekdays[weekdayOf(day)].credit += credit(state)
@@ -306,7 +306,13 @@ export async function habitAnalysisInput(
     const time = sameDay
       ? ` a las ${formatClock(new Date(row!.at!).getHours() * 60 + new Date(row!.at!).getMinutes())}`
       : ''
-    const state = row ? STATE_MARKS[row.state] : day === today ? 'pendiente (hoy)' : '? sin registrar'
+    const state = row
+      ? STATE_MARKS[row.state]
+      : day === today
+        ? 'pendiente (hoy)'
+        : isAutoMissed(habit, day, today, null)
+          ? '✗ no lo hizo (no lo registró)'
+          : '? sin registrar'
     const hours = sleep.get(day)
     lines.push(`${day} ${LETTERS[weekdayOf(day)]}: ${state}${time}${hours !== undefined ? `; sueño ${hours} h` : ''}`)
   }

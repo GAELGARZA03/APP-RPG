@@ -1,4 +1,4 @@
-import { ChevronRight, ListChecks } from 'lucide-react'
+import { AlarmClock, ChevronRight, ListChecks } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { Difficulty } from '../../game/rules'
 import { Badge } from './Badge'
@@ -18,6 +18,8 @@ export function TaskRow(props: {
   stepCount: number
   /** Objetivos ya marcados; se muestra como "2 / 3". */
   stepsDone?: number
+  /** Fecha límite, si tiene. */
+  due?: { label: string; overdue: boolean } | null
   onToggle: () => void
   onOpen: () => void
 }) {
@@ -51,7 +53,19 @@ export function TaskRow(props: {
           >
             {title}
           </span>
-          <span className="mt-1 flex items-center gap-2">
+          {/* La fecha va en su propio renglón para que no se amontone con las etiquetas. */}
+          {props.due && !done && (
+            <span
+              className={cn(
+                'mt-0.5 flex items-center gap-1 text-xs font-semibold',
+                props.due.overdue ? 'text-ember' : 'text-info',
+              )}
+            >
+              <AlarmClock aria-hidden className="size-3.5 shrink-0" />
+              {props.due.label}
+            </span>
+          )}
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <DifficultyPips value={difficulty} />
             <Badge tone="signal">+{xp} XP</Badge>
             {stepCount > 0 && (

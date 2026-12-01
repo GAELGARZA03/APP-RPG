@@ -15,6 +15,7 @@ import {
 } from '../data/gameStore'
 import type { GameDay } from '../game/gameDay'
 import { DailyCard } from './DailyCard'
+import { DueCard } from './DueCard'
 import { HudCard, StreakCard } from './HudCard'
 import { Badge } from './kit/Badge'
 import { Button } from './kit/Button'
@@ -66,6 +67,7 @@ export function TodayTab(props: {
       />
       <StreakCard hud={hud} week={week} onInfo={onStreakInfo} />
       <SleepCard today={today} />
+      <DueCard today={today} onOpen={onOpen} onOutcome={onOutcome} />
       <DailyCard today={today} onOpen={onOpen} onOutcome={onOutcome} />
       <ReviewCard today={today} onOpen={props.onReview} />
       <MemoryCard today={today} onOpen={props.onOpenDiary} />

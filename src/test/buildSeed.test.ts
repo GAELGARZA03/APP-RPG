@@ -148,6 +148,24 @@ async function buildDemo(db: GameDatabase) {
   await db.sideQuests.update(blind.id, { sessions: 5 })
   await completeQuest(db, blind.id, ago(2))
   await completeQuest(db, blind.id, ago(1))
+  // Fecha límite en una misión de campaña: vence hoy a las 8:00 p. m. (aparece en «Por vencer»).
+  await db.sideQuests.update(strum.id, { due: { day: gameDayOf(ago(0)), time: '20:00' } })
+  // Side Quests sueltas con fecha: una vencida y una difícil para mañana.
+  await createSideQuest(
+    db,
+    { title: 'Devolver el libro a la biblioteca', difficulty: 1, due: { day: gameDayOf(ago(1)) } },
+    ago(4),
+  )
+  await createSideQuest(
+    db,
+    {
+      title: 'Terminar la presentación del trabajo',
+      difficulty: 4,
+      steps: ['Armar las diapositivas', 'Ensayar 2 veces'],
+      due: { day: gameDayOf(ago(-1)), time: '09:00' },
+    },
+    ago(2),
+  )
 
   // Campaña terminada, para ver la sección «Completadas» y un jefe derrotado con evidencia.
   const reading = await acceptCampaignPlan(db, readingDesign, ago(14))

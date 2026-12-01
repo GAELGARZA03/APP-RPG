@@ -147,11 +147,17 @@ async function addDaily(
   let skillId: string | undefined
   if (link.branchId) {
     skillId = await (await skillResolver(db, 'Misión del día', now)).leaf(link.branchId, skill)
-  } else if (skill) {
-    // Sin campaña: solo se enlaza si coincide con una habilidad que ya existe.
+  } else if (skill && kind !== 'free') {
+    // Sin campaña: solo se enlaza si coincide con una habilidad que ya existe. Una misión de hábito solo suma a una
+    // habilidad a la que ya pertenece alguno de tus hábitos: así no se cuela en la rama de una campaña ajena.
     const all = await db.skills.toArray()
     const last = skill.split(/[›>/]/).pop() ?? ''
-    skillId = all.find((candidate) => skillKey(candidate.name) === skillKey(last))?.id
+    const match = all.find((candidate) => skillKey(candidate.name) === skillKey(last))
+    const allowed =
+      match &&
+      (kind !== 'habit' ||
+        (await db.habits.filter((habit) => habit.skillId === match.id && habit.archivedDay === null).count()) > 0)
+    if (allowed) skillId = match.id
   }
 
   const daily: Daily = {

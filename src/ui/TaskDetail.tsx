@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
+  AlarmClock,
   Check,
   Clock,
   FastForward,
@@ -44,6 +45,8 @@ import type { GameDay } from '../game/gameDay'
 import { haptic } from '../platform/haptics'
 import { httpRequest } from '../platform/http'
 import { EvidenceSection } from './EvidenceSection'
+import { DueSheet } from './DueSheet'
+import { useScrollLock } from './Sheet'
 import { PrincipleChip } from './library/PrincipleChip'
 import { Badge } from './kit/Badge'
 import { Button } from './kit/Button'
@@ -135,6 +138,9 @@ export function TaskDetail(props: {
   const view = useLiveQuery(() => getTaskDetail(db, taskRef, today), [taskRef.kind, taskRef.id, today], initialView)
   const ai = useAiDetail(view)
   const [needsEvidence, setNeedsEvidence] = useState(false)
+  const [editingDue, setEditingDue] = useState(false)
+  // Con la misión abierta, la pestaña de atrás queda congelada (no se desplaza al deslizar).
+  useScrollLock()
   // Al cerrar, la tarjeta se desvanece y luego se quita. No regresa a su fila: si la fila
   // ya no está (por ejemplo, tras cambiar de pestaña), esa animación nunca terminaba.
   const [closing, setClosing] = useState(false)
@@ -240,7 +246,7 @@ export function TaskDetail(props: {
             animate={{ opacity: 1, transition: { delay: 0.06, duration: 0.18 } }}
             className="flex min-h-0 flex-col"
           >
-            <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-5">
+            <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-5">
               <header className="flex items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {view.boss ? (
@@ -293,6 +299,12 @@ export function TaskDetail(props: {
                       ? `+${sessions.xp} XP por sesión · +${view.xp} al terminar`
                       : `+${view.xp} XP${view.boss ? ' · doble' : ''}`}
                   </Badge>
+                  {view.kind === 'sideQuest' && view.due && !resolved && (
+                    <Badge tone={view.due.overdue ? 'ember' : 'info'}>
+                      <AlarmClock aria-hidden />
+                      {view.due.label}
+                    </Badge>
+                  )}
                   {view.task.estimate && (
                     <Badge>
                       <Clock aria-hidden />
@@ -462,6 +474,33 @@ export function TaskDetail(props: {
                 </p>
               )}
               {ai.error && <p className="text-sm text-ember">{ai.error}</p>}
+
+              {view.kind === 'sideQuest' && !resolved && !view.lock && (
+                <button
+                  type="button"
+                  onClick={() => setEditingDue(true)}
+                  className="flex min-h-12 items-center gap-3 rounded-2xl border border-dashed border-white/15 px-3 text-left text-sm active:bg-raised"
+                >
+                  <AlarmClock
+                    aria-hidden
+                    className={cn('size-5 shrink-0', view.due?.overdue ? 'text-ember' : 'text-info')}
+                  />
+                  <span className="min-w-0 flex-1">
+                    {view.due ? (
+                      <>
+                        <span className="block text-xs text-muted">Fecha límite</span>
+                        <span className={cn('font-medium', view.due.overdue && 'text-ember')}>{view.due.label}</span>
+                      </>
+                    ) : (
+                      <span className="font-medium">Añadir fecha límite y recordatorio</span>
+                    )}
+                  </span>
+                  <span className="text-xs text-muted">{view.due ? 'Cambiar' : ''}</span>
+                </button>
+              )}
+              {editingDue && view.kind === 'sideQuest' && (
+                <DueSheet questId={view.task.id} due={view.task.due} onClose={() => setEditingDue(false)} />
+              )}
 
               {showEvidence && (
                 <div

@@ -12,6 +12,7 @@ import {
   type CampaignView,
   type Outcome,
   type TaskRef,
+  dueLabel,
 } from '../data/gameStore'
 import { gameDayOf } from '../game/gameDay'
 import { baseXp } from '../game/rules'
@@ -97,6 +98,11 @@ export function MissionsTab(props: {
                 done={quest.completedDay !== null}
                 stepCount={quest.steps?.length ?? 0}
                 stepsDone={quest.stepsDone?.length ?? 0}
+                due={
+                  quest.due
+                    ? { label: dueLabel(quest.due, gameDayOf(new Date())), overdue: quest.due.day < gameDayOf(new Date()) }
+                    : null
+                }
                 onToggle={() => void toggle(quest)}
                 onOpen={() => onOpen({ kind: 'sideQuest', id: quest.id })}
               />

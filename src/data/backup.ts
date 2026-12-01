@@ -187,6 +187,7 @@ const dataSchema = z.object({
       sessions: z.number().int().min(1).max(30).optional(),
       sessionDays: z.array(day).max(30).optional(),
       stepsDay: day.optional(),
+      due: z.object({ day, time: time.optional() }).optional(),
       undoCount: z.number().int().nonnegative().optional(),
     }),
   ),
@@ -335,6 +336,7 @@ const dataSchema = z.object({
         z.object({
           id: z.literal('notifications'),
           enabled: z.boolean(),
+          level: z.enum(['low', 'medium', 'high']).optional(),
           morning: time,
           afternoon: time,
           night: time,

@@ -1,10 +1,12 @@
 import { Trash2 } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
-import type { HabitFrequency } from '../data/db'
+import type { HabitFrequency, QuestDue } from '../data/db'
+import { gameDayOf, type GameDay } from '../game/gameDay'
 import { baseXp, type Difficulty } from '../game/rules'
 import { Button } from './kit/Button'
 import { cn } from './kit/cn'
 import { Field, Input, Textarea } from './kit/controls'
+import { DateField } from './kit/DateField'
 import { TimeField } from './kit/TimeField'
 import { Sheet, SheetTitle } from './Sheet'
 
@@ -27,6 +29,8 @@ export interface FormValues {
   frequency?: HabitFrequency
   /** Hora del recordatorio (HH:MM) o `null` sin recordatorio. */
   reminder?: string | null
+  /** Solo en misiones: fecha límite, o `null` sin fecha. */
+  due?: QuestDue | null
 }
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -54,6 +58,8 @@ export interface FormSheetProps {
   danger?: { label: string; confirmLabel: string; action: () => Promise<void> }
   /** Pide emoji y frecuencia (hábitos). */
   habit?: { emoji?: string; frequency?: HabitFrequency; reminder?: string }
+  /** Pide fecha límite (misiones sueltas y de campaña). */
+  quest?: { due?: QuestDue }
   onSubmit: (values: FormValues) => Promise<void>
   onClose: () => void
 }
@@ -73,6 +79,8 @@ export function FormSheet(props: FormSheetProps) {
   const [mode, setMode] = useState<HabitFrequency['kind']>(props.habit?.frequency?.kind ?? 'daily')
   const [times, setTimes] = useState(props.habit?.frequency?.kind === 'timesPerWeek' ? props.habit.frequency.times : 3)
   const [reminder, setReminder] = useState(props.habit?.reminder ?? '')
+  const [dueDay, setDueDay] = useState<GameDay | null>(props.quest?.due?.day ?? null)
+  const [dueTime, setDueTime] = useState(props.quest?.due?.time ?? '')
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -105,8 +113,20 @@ export function FormSheet(props: FormSheetProps) {
           reminder: /^\d{2}:\d{2}$/.test(reminder) ? reminder : null,
         }
       : {}
+    const questFields = props.quest
+      ? { due: dueDay ? { day: dueDay, ...(/^\d{2}:\d{2}$/.test(dueTime) ? { time: dueTime } : {}) } : null }
+      : {}
     if (trimmed) {
-      void run(() => onSubmit({ title: trimmed, difficulty, description: description.trim(), steps, ...habitFields }))
+      void run(() =>
+        onSubmit({
+          title: trimmed,
+          difficulty,
+          description: description.trim(),
+          steps,
+          ...habitFields,
+          ...questFields,
+        }),
+      )
     }
   }
 
@@ -282,6 +302,28 @@ export function FormSheet(props: FormSheetProps) {
               ))}
             </div>
             <p className="text-xs text-muted">{DIFFICULTY_HINTS[difficulty]}</p>
+          </fieldset>
+        )}
+
+        {props.quest && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1.5 text-xs font-medium text-muted">Fecha límite (opcional)</legend>
+            <DateField value={dueDay} today={gameDayOf(new Date())} onChange={setDueDay} />
+            {dueDay && (
+              <div className="flex items-center justify-between gap-3 text-sm">
+                Hora (opcional)
+                <TimeField
+                  label="Hora límite"
+                  value={dueTime}
+                  onChange={setDueTime}
+                  onClear={() => setDueTime('')}
+                  placeholder="Todo el día"
+                />
+              </div>
+            )}
+            <p className="text-xs text-muted">
+              Aparece en Hoy cuando falten 2 días o menos, ordenada por urgencia y dificultad, y te avisa.
+            </p>
           </fieldset>
         )}
 

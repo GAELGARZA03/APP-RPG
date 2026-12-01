@@ -1,6 +1,7 @@
 // Vista de detalle de una misión, un hábito o la misión del día.
 import type { GameDay } from '../../game/gameDay'
 import { habitXp, dailyXp, questXp, sessionXp } from '../../game/rules'
+import { dueLabel, dueMoment } from './due'
 import type { GameDatabase } from '../db'
 import { buildCampaignView } from './campaigns'
 import {
@@ -93,6 +94,7 @@ export async function getTaskDetail(db: GameDatabase, ref: TaskRef, today: GameD
       xp: questXp(task),
       completions: task.completedDay ? 1 : 0,
       stepsDone: questStepsDone(task, today),
+      due: task.due ? { label: dueLabel(task.due, today), overdue: dueMoment(task.due) < new Date() } : null,
       // Misión de práctica: cuántas sesiones van y si la de hoy ya está hecha.
       sessions:
         sessionsOf(task) > 1

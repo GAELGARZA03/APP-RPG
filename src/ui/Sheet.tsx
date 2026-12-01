@@ -1,8 +1,20 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 
-/** Hojas abiertas a la vez: mientras haya alguna, la página de atrás no se desplaza. */
+/** Hojas y detalles abiertos a la vez: mientras haya alguno, la página de atrás no se desplaza. */
 let openSheets = 0
+
+/** Mientras el componente esté abierto, lo de atrás no se mueve al deslizar. */
+export function useScrollLock() {
+  useEffect(() => {
+    openSheets += 1
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      openSheets -= 1
+      if (openSheets === 0) document.documentElement.style.overflow = ''
+    }
+  }, [])
+}
 
 /**
  * Hoja inferior modal. Se cierra con el botón ✕, tocando fuera, deslizando la barrita hacia abajo, con Escape
@@ -22,15 +34,7 @@ export function Sheet(props: { labelledBy: string; focusSheet?: boolean; onClose
     if (focusSheet) dialog.focus()
   }, [focusSheet])
 
-  // Con la hoja abierta, lo de atrás no se mueve al deslizar.
-  useEffect(() => {
-    openSheets += 1
-    document.documentElement.style.overflow = 'hidden'
-    return () => {
-      openSheets -= 1
-      if (openSheets === 0) document.documentElement.style.overflow = ''
-    }
-  }, [])
+  useScrollLock()
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     drag.current = { startY: event.clientY }

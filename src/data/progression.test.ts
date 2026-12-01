@@ -570,6 +570,29 @@ describe('Restablecer progreso', () => {
   })
 })
 
+describe('Habilidad de las misiones del día', () => {
+  it('solo la de campaña suma a la rama; la de hábito y la libre no se cuelan en una campaña ajena', async () => {
+    const campaign = await guitar()
+    const plan = (kind: 'campaign' | 'habit' | 'free') => ({
+      title: `Reto ${kind}`,
+      difficulty: 1 as const,
+      kind,
+      skill: 'Ritmo',
+    })
+    const saved = await saveDailies(
+      db,
+      [plan('habit'), plan('free'), plan('campaign')],
+      { campaignId: campaign.id, branchId: campaign.skillId ?? null },
+      day(1),
+    )
+    expect(saved.map((daily) => [daily.kind, Boolean(daily.skillId)])).toEqual([
+      ['habit', false],
+      ['free', false],
+      ['campaign', true],
+    ])
+  })
+})
+
 describe('Misiones de práctica', () => {
   it('piden una sesión por día, dan XP por sesión y se completan con la última', async () => {
     const campaign = await guitar()

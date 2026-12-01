@@ -14,6 +14,7 @@ const loaders = {
   route: () => import('./route/RouteScreen'),
   library: () => import('./library/LibraryScreen'),
   habit: () => import('./notebook/HabitDetailScreen'),
+  inbox: () => import('./inbox/InboxScreen'),
 }
 
 export const CampaignMap = lazy(() => loaders.map().then((module) => ({ default: module.CampaignMap })))
@@ -31,6 +32,8 @@ export const RouteScreen = lazy(() => loaders.route().then((module) => ({ defaul
 export const HabitDetailScreen = lazy(() =>
   loaders.habit().then((module) => ({ default: module.HabitDetailScreen })),
 )
+
+export const InboxScreen = lazy(() => loaders.inbox().then((module) => ({ default: module.InboxScreen })))
 
 export const LibraryScreen = lazy(() => loaders.library().then((module) => ({ default: module.LibraryScreen })))
 
