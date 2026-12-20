@@ -14,6 +14,7 @@ import {
   deleteSideQuest,
   getCampaignProgress,
   getHud,
+  getStreakHistory,
   setHabitState,
   getMissions,
   getTaskDetail,
@@ -225,6 +226,26 @@ describe('Rachas', () => {
     expect(byDay.get(gameDayOf(day(6)))).toBe('today-done')
   })
 
+  it('el historial de «Tu racha» da el estado y el bono de cada día, igual que la racha', async () => {
+    const habit = await createHabit(db, { title: 'Hábito', difficulty: 1 }, day(0))
+    await completeDays(habit.id, 0, 3)
+    await setHabitState(db, habit.id, gameDayOf(day(5)), 'done', day(8))
+    await completeHabit(db, habit.id, day(8))
+    const history = await getStreakHistory(db, gameDayOf(day(8)))
+    const at = (offset: number) => history.days.get(gameDayOf(day(offset)))!
+    expect([0, 3, 4, 5, 6, 7, 8].map((offset) => [at(offset).status, at(offset).bonusPercent])).toEqual([
+      ['xp', 0],
+      ['xp', 15],
+      ['none', 20],
+      ['late', 10],
+      ['none', 15],
+      ['none', 5],
+      ['xp', 0],
+    ])
+    expect(history.streak).toBe(1)
+    expect(history.bonusPercent).toBe((await hudOn(8)).streakBonusPercent)
+  })
+
   it('lee la racha correcta aunque nadie haya abierto la app en días', async () => {
     const habit = await createHabit(db, { title: 'Hábito', difficulty: 1 }, day(0))
     await completeDays(habit.id, 0, 3)
@@ -282,7 +303,7 @@ describe('Side Quests y campañas', () => {
     await deleteCampaign(db, campaign.id)
     await deleteSideQuest(db, loose.id)
 
-    expect(await getMissions(db)).toEqual({ campaigns: [], looseSideQuests: [] })
+    expect(await getMissions(db)).toEqual({ campaigns: [], looseSideQuests: [], looseHistory: [] })
     expect((await hudOn(0)).xpIntoLevel).toBe(70)
   })
 })

@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BellRing, Check } from 'lucide-react'
+import { BellRing, Check, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { db } from '../../data/appDb'
 import type { NotificationLevel, NotificationSettings } from '../../data/db'
 import { SLOTS_BY_LEVEL } from '../../data/gameStore'
-import { getNotificationSettings, saveNotificationSettings } from '../../data/settings'
+import { getAiNudges, getNotificationSettings, saveNotificationSettings } from '../../data/settings'
+import { ensureAiNudges } from '../../ai/aiNudges'
 import {
   getExactAlarmGranted,
   getNotificationPermission,
@@ -181,6 +182,8 @@ export function RemindersPanel({ embedded, headingId }: { embedded?: boolean; he
         Misiones por vencer.
       </p>
 
+      <AiMessagesRow enabled={settings.enabled} on={Boolean(settings.aiMessages)} />
+
       <SettingRow label="Respaldo semanal" description="Domingo a las 20:00">
         <Switch
           label="Respaldo semanal"
@@ -210,5 +213,58 @@ export function RemindersPanel({ embedded, headingId }: { embedded?: boolean; he
 
       {message && <p className="mt-3 text-sm text-muted">{message}</p>}
     </Card>
+  )
+}
+
+/** Mensajes con personalidad: interruptor, una muestra de lo que escribió la IA y «Escribir otros». */
+function AiMessagesRow({ enabled, on }: { enabled: boolean; on: boolean }) {
+  const nudges = useLiveQuery(() => getAiNudges(db), [])
+  const [status, setStatus] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const sample = nudges ? Object.values(nudges.messages).flat().slice(0, 3) : []
+
+  async function write() {
+    setStatus('busy')
+    setStatus((await ensureAiNudges(true)) === 'failed' ? 'failed' : 'idle')
+  }
+
+  return (
+    <div className={cn('mb-2 flex flex-col gap-2', !enabled && 'opacity-50')}>
+      <SettingRow
+        label="Mensajes con personalidad (IA)"
+        description="La IA escribe avisos graciosos para cada hábito y campaña. Una llamada al modelo rápido por semana."
+      >
+        <Switch
+          label="Mensajes con personalidad"
+          checked={on}
+          disabled={!enabled}
+          onChange={(checked) => {
+            void saveNotificationSettings(db, { aiMessages: checked }).then(() => {
+              if (checked) void write()
+            })
+          }}
+        />
+      </SettingRow>
+      {on && enabled && (
+        <div className="flex flex-col gap-1.5 rounded-xl bg-void/40 p-2.5 text-xs">
+          {status === 'busy' && (
+            <p className="flex items-center gap-1.5 text-muted">
+              <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> Escribiendo tus mensajes…
+            </p>
+          )}
+          {status === 'failed' && <p className="text-ember">No se pudieron escribir. Revisa tu llave de Gemini.</p>}
+          {sample.map((message) => (
+            <p key={message.title + message.body} className="leading-snug">
+              <strong>{message.title}</strong> <span className="text-muted">{message.body}</span>
+            </p>
+          ))}
+          {nudges && status !== 'busy' && (
+            <Button size="sm" variant="ghost" onClick={() => void write()} className="self-start">
+              <RefreshCw aria-hidden />
+              Escribir otros
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

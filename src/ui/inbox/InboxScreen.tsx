@@ -13,6 +13,8 @@ import { cn } from '../kit/cn'
 import { Screen } from '../Screen'
 
 const REVEAL = 88
+/** Movimiento firme al soltar la fila: sin rebote. */
+const SNAP = { type: 'spring', stiffness: 600, damping: 45 } as const
 
 const ICONS = {
   habit: { icon: Repeat, className: 'bg-signal/15 text-signal' },
@@ -93,15 +95,13 @@ function InboxRow(props: { item: InboxItem; now: number; onOpen: () => void }) {
   function settle(_: unknown, info: PanInfo) {
     const reveal = info.offset.x < -REVEAL / 2 || info.velocity.x < -400
     setOpen(reveal)
-    void controls.start({ x: reveal ? -REVEAL : 0 })
+    void controls.start({ x: reveal ? -REVEAL : 0, transition: SNAP })
   }
 
   return (
+    // Sin animación al abrir (todas aparecen ya en su lugar); al borrar, la fila se va hacia la izquierda.
     <motion.li
-      layout
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: -200, height: 0, marginTop: 0 }}
+      exit={{ opacity: 0, x: -120, transition: { duration: 0.18, ease: 'easeIn' } }}
       className="relative overflow-hidden rounded-2xl"
     >
       {/* Detrás de la fila: el botón de borrar que aparece al deslizar. */}
@@ -118,7 +118,8 @@ function InboxRow(props: { item: InboxItem; now: number; onOpen: () => void }) {
         type="button"
         drag="x"
         dragConstraints={{ left: -REVEAL, right: 0 }}
-        dragElastic={0.1}
+        dragElastic={0.04}
+        dragMomentum={false}
         dragDirectionLock
         animate={controls}
         onDragEnd={settle}
@@ -126,7 +127,7 @@ function InboxRow(props: { item: InboxItem; now: number; onOpen: () => void }) {
           // Con el botón de borrar a la vista, tocar la fila solo la regresa.
           if (open) {
             setOpen(false)
-            void controls.start({ x: 0 })
+            void controls.start({ x: 0, transition: SNAP })
           } else props.onOpen()
         }}
         className={cn(

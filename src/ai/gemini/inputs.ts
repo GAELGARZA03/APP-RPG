@@ -3,13 +3,20 @@ import type { Difficulty } from '../../game/rules'
 import { type Answer, MAX_IDEA_LENGTH, type PlayerContext } from './types'
 
 function contextLines(context: PlayerContext): string[] {
-  return [
+  const lines: Array<string | null> = [
     `Nivel del jugador: ${context.level}. Racha actual: ${context.streak} días.`,
     context.campaigns.length > 0
       ? `Campañas activas (no las repitas): ${context.campaigns
-          .map((campaign) => (campaign.skill ? `"${campaign.title}" [${campaign.skill}]` : `"${campaign.title}"`))
+          .map(
+            (campaign) =>
+              (campaign.skill ? `"${campaign.title}" [${campaign.skill}]` : `"${campaign.title}"`) +
+              (campaign.hours ? ` (~${campaign.hours} h por semana)` : ''),
+          )
           .join('; ')}.`
       : 'No tiene otras campañas activas.',
+    context.campaigns.some((campaign) => campaign.hours)
+      ? `Ya dedica unas ${Math.round(context.campaigns.reduce((sum, campaign) => sum + (campaign.hours ?? 0), 0))} horas por semana a esas campañas.`
+      : null,
     context.habits.length > 0
       ? `Hábitos que ya tiene (${context.habits.length}): ${context.habits.map((b) => `"${b}"`).join('; ')}.`
       : 'No tiene hábitos.',
@@ -17,6 +24,7 @@ function contextLines(context: PlayerContext): string[] {
       ? `Habilidades existentes en su árbol (reutiliza estos nombres si aplican): ${context.skillPaths.join('; ')}.`
       : 'Su árbol de habilidades está vacío.',
   ]
+  return lines.filter((line): line is string => line !== null)
 }
 
 export function designInput(idea: string, answers: Answer[], context: PlayerContext): string {

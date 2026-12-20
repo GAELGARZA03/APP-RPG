@@ -17,12 +17,17 @@ import {
 
 export type HabitInput = TaskInput & {
   emoji?: string
+  anchor?: string
+  celebration?: string
   frequency?: HabitFrequency
   campaignId?: string
   reminder?: string | null
   routeItemId?: string
   level?: number
 }
+
+/** Largo máximo del ancla y de la frase de celebración. */
+export const MAX_ANCHOR_LENGTH = 80
 
 const logId = (habitId: string, day: GameDay) => `${habitId}:${day}`
 const byOrder = (a: Habit, b: Habit) => a.order - b.order || a.createdAt - b.createdAt
@@ -119,12 +124,14 @@ export async function getTodayHabits(db: GameDatabase, today: GameDay) {
 export type TodayHabit = Awaited<ReturnType<typeof getTodayHabits>>[number]
 
 export async function createHabit(db: GameDatabase, input: HabitInput, now = new Date()): Promise<Habit> {
-  const { frequency = { kind: 'daily' }, reminder, ...rest } = input
+  const { frequency = { kind: 'daily' }, reminder, anchor, celebration, ...rest } = input
   const last = (await db.habits.toArray()).reduce((max, habit) => Math.max(max, habit.order), -1)
   const habit: Habit = {
     id: crypto.randomUUID(),
     ...rest,
     ...(reminder ? { reminder } : {}),
+    ...(anchor?.trim() ? { anchor: anchor.trim().slice(0, MAX_ANCHOR_LENGTH) } : {}),
+    ...(celebration?.trim() ? { celebration: celebration.trim().slice(0, MAX_ANCHOR_LENGTH) } : {}),
     ...(rest.routeItemId ? { levelSince: gameDayOf(now) } : {}),
     frequency,
     order: last + 1,
@@ -140,10 +147,24 @@ export async function createHabit(db: GameDatabase, input: HabitInput, now = new
 export async function updateHabit(
   db: GameDatabase,
   id: string,
-  changes: TaskChanges & { emoji?: string; frequency?: HabitFrequency; reminder?: string | null },
+  changes: TaskChanges & {
+    emoji?: string
+    frequency?: HabitFrequency
+    reminder?: string | null
+    anchor?: string
+    celebration?: string
+  },
 ): Promise<void> {
-  const { reminder, ...rest } = changes
-  const update = { ...rest, ...(reminder !== undefined ? { reminder: reminder ?? undefined } : {}) }
+  const { reminder, anchor, celebration, ...rest } = changes
+  // Un texto vacío quita el ancla o la frase.
+  const text = (value: string | undefined) =>
+    value === undefined ? {} : { value: value.trim().slice(0, MAX_ANCHOR_LENGTH) || undefined }
+  const update = {
+    ...rest,
+    ...(reminder !== undefined ? { reminder: reminder ?? undefined } : {}),
+    ...(anchor !== undefined ? { anchor: text(anchor).value } : {}),
+    ...(celebration !== undefined ? { celebration: text(celebration).value } : {}),
+  }
   // Si cambian los objetivos, las casillas marcadas ya no corresponden.
   await db.habits.update(id, changes.steps ? { ...update, stepsDone: undefined } : update)
 }
@@ -378,7 +399,7 @@ export async function getReminderPlan(db: GameDatabase, now = new Date()) {
   const habits = (await db.habits.toArray())
     .filter((habit) => habit.reminder && habit.archivedDay === null)
     .sort(byOrder)
-  const plan: Array<{ habitId: string; title: string; emoji?: string; at: Date[] }> = []
+  const plan: Array<{ habitId: string; title: string; emoji?: string; anchor?: string; at: Date[] }> = []
   for (const habit of habits) {
     const logs = await db.habitLogs.where('habitId').equals(habit.id).toArray()
     const byDay = new Map(logs.map((log) => [log.day, log.state]))
@@ -390,7 +411,13 @@ export async function getReminderPlan(db: GameDatabase, now = new Date()) {
       const date = reminderDate(day, habit.reminder!)
       if (date > now) at.push(date)
     }
-    plan.push({ habitId: habit.id, title: habit.title, ...(habit.emoji ? { emoji: habit.emoji } : {}), at })
+    plan.push({
+      habitId: habit.id,
+      title: habit.title,
+      ...(habit.emoji ? { emoji: habit.emoji } : {}),
+      ...(habit.anchor ? { anchor: habit.anchor } : {}),
+      at,
+    })
   }
   return plan
 }

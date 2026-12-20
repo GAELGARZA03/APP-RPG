@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GameDatabase } from './db'
 import {
   clearInbox,
@@ -12,13 +12,17 @@ import {
   getHabitGrid,
   getHabitStats,
   getInbox,
+  getMissions,
   getNotificationPlan,
   markInboxRead,
   setHabitState,
   syncInbox,
+  updateHabit,
   updateSideQuest,
 } from './gameStore'
-import { saveNotificationSettings } from './settings'
+import { saveAiNudges, saveNotificationSettings } from './settings'
+import type { HttpRequest } from '../platform/http'
+import { generateReply } from '../test/fixtures'
 
 let db: GameDatabase
 beforeEach(() => {
@@ -163,6 +167,95 @@ describe('Avisos más personales', () => {
     items = await nudges()
     expect(on(items, 30, 15)).toBeUndefined()
     expect(['✅ Día cumplido', '🏆 Buen trabajo hoy', '🌙 Misión cumplida']).toContain(on(items, 30, 21)?.title)
+  })
+})
+
+describe('Mensajes con personalidad (IA)', () => {
+  it('con los mensajes activados, los recordatorios y los «te extrañamos» usan los de la IA', async () => {
+    const habit = await createHabit(
+      db,
+      { title: 'Caminar', difficulty: 1, reminder: '19:00' },
+      new Date(2026, 10, 20, 12),
+    )
+    const ai = { title: '🚶 ¿Y las piernas qué?', body: 'Caminar te extraña. Dale 10 minutos y hacemos las paces.' }
+    await saveAiNudges(db, { generatedAt: NOW.getTime(), key: 'x', messages: { [habit.id]: [ai] } })
+
+    // Sin activarlos, no se usan.
+    await saveNotificationSettings(db, { enabled: true, level: 'medium' })
+    let plan = await getNotificationPlan(db, NOW)
+    expect(plan.items.some((item) => item.title === ai.title)).toBe(false)
+
+    await saveNotificationSettings(db, { aiMessages: true })
+    plan = await getNotificationPlan(db, NOW)
+    expect(plan.items.filter((item) => item.group === 'habit').every((item) => item.title === ai.title)).toBe(true)
+    // Pasado mañana (si no abres la app) el aviso también es de la IA.
+    expect(plan.items.find((item) => item.group === 'nudge' && item.at.getDate() === 2)?.body).toBe(ai.body)
+  })
+
+  it('la respuesta de la IA se valida y se acomoda por referencia', async () => {
+    const { writeNudges } = await import('../ai/gemini/nudges')
+    const request = vi.fn<HttpRequest>().mockResolvedValue({
+      status: 200,
+      data: generateReply({
+        items: [
+          {
+            ref: 'h1',
+            messages: [
+              { title: 'Uno', body: 'Mensaje uno' },
+              { title: '', body: 'sin título' },
+            ],
+          },
+          { ref: 'c1', messages: [] },
+        ],
+      }),
+    })
+    const result = await writeNudges(request, {
+      apiKey: 'k',
+      model: 'gemini-3.5-flash-lite',
+      targets: [{ ref: 'h1', kind: 'hábito', title: 'Caminar' }],
+    })
+    expect(result.get('h1')).toEqual([{ title: 'Uno', body: 'Mensaje uno' }])
+    expect(result.has('c1')).toBe(false)
+    expect(JSON.stringify(request.mock.calls[0][0].body)).toContain('h1 · hábito: «Caminar»')
+  })
+})
+
+describe('Ancla y celebración', () => {
+  it('se guardan limpias, el recordatorio menciona el ancla y un texto vacío las quita', async () => {
+    const habit = await createHabit(
+      db,
+      {
+        title: 'Minoxidil',
+        difficulty: 1,
+        reminder: '21:00',
+        anchor: '  lavarme la cara en la noche ',
+        celebration: '¡Eso!',
+      },
+      new Date(2026, 10, 20, 12),
+    )
+    expect(await db.habits.get(habit.id)).toMatchObject({ anchor: 'lavarme la cara en la noche', celebration: '¡Eso!' })
+    const plan = await getNotificationPlan(db, NOW)
+    expect(plan.items.find((item) => item.group === 'habit')?.body).toContain('Después de lavarme la cara en la noche')
+
+    await updateHabit(db, habit.id, { anchor: '', celebration: '   ' })
+    const saved = (await db.habits.get(habit.id))!
+    expect(saved.anchor).toBeUndefined()
+    expect(saved.celebration).toBeUndefined()
+  })
+})
+
+describe('Historial de Side Quests sueltas', () => {
+  it('las completadas se quedan a la vista ese día; luego pasan al historial (solo 30 días)', async () => {
+    const old = await createSideQuest(db, { title: 'Pagar la luz', difficulty: 1 }, new Date(2026, 10, 20, 12))
+    const recent = await createSideQuest(db, { title: 'Llamar al dentista', difficulty: 1 }, new Date(2026, 10, 20, 13))
+    const pending = await createSideQuest(db, { title: 'Ordenar el clóset', difficulty: 2 }, new Date(2026, 10, 20, 14))
+    await completeQuest(db, old.id, new Date(2026, 10, 25, 12))
+    await completeQuest(db, recent.id, NOW)
+    const ancient = await createSideQuest(db, { title: 'Comprar pan', difficulty: 1 }, new Date(2026, 9, 1, 12))
+    await completeQuest(db, ancient.id, new Date(2026, 9, 2, 12))
+    const missions = await getMissions(db, TODAY)
+    expect(missions.looseSideQuests.map((quest) => quest.id)).toEqual([recent.id, pending.id])
+    expect(missions.looseHistory.map((quest) => quest.id)).toEqual([old.id])
   })
 })
 

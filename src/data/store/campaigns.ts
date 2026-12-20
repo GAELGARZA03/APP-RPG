@@ -1,5 +1,5 @@
 // Campañas y actos: vistas, crear desde un plan de la IA, borrar y restablecer.
-import { type GameDay, gameDayOf } from '../../game/gameDay'
+import { type GameDay, addDays, gameDayOf } from '../../game/gameDay'
 import {
   type ActState,
   type Difficulty,
@@ -16,6 +16,7 @@ import { getHud } from './hud'
 import { addQuest, createSideQuest } from './quests'
 import { type TaskInput, allTables, byCreation, isActiveOn, pathOf, skillMap } from './shared'
 import { pruneSkills, skillResolver } from './skills'
+import { campaignHours } from './workload'
 
 export interface QuestView extends SideQuest {
   xp: number
@@ -62,10 +63,25 @@ export function buildCampaignView(campaign: Campaign, campaignQuests: SideQuest[
 
 export type CampaignView = ReturnType<typeof buildCampaignView>
 
-export async function getMissions(db: GameDatabase) {
+/**
+ * Las Side Quests sueltas suelen ser recordatorios rápidos («comprar pan»): una completada (o saltada) se queda a la
+ * vista solo ese día; al siguiente pasa al Historial, que muestra los últimos 30 días (las más viejas no se borran,
+ * solo dejan de mostrarse).
+ */
+export const LOOSE_HISTORY_AFTER_DAYS = 1
+export const LOOSE_HISTORY_DAYS = 30
+
+export async function getMissions(db: GameDatabase, today: GameDay = gameDayOf(new Date())) {
   return db.transaction('r', db.campaigns, db.sideQuests, async () => {
     const campaigns = (await db.campaigns.toArray()).sort(byCreation)
     const sideQuests = (await db.sideQuests.toArray()).sort(byCreation)
+    const loose = sideQuests.filter((quest) => quest.campaignId === null)
+    const cutoff = addDays(today, -LOOSE_HISTORY_AFTER_DAYS)
+    const oldest = addDays(today, -LOOSE_HISTORY_DAYS)
+    const inHistory = (quest: SideQuest) => {
+      const finished = quest.completedDay ?? quest.skippedDay ?? null
+      return finished !== null && finished <= cutoff
+    }
 
     return {
       campaigns: campaigns.map((campaign) =>
@@ -74,7 +90,11 @@ export async function getMissions(db: GameDatabase) {
           sideQuests.filter((quest) => quest.campaignId === campaign.id),
         ),
       ),
-      looseSideQuests: sideQuests.filter((quest) => quest.campaignId === null),
+      looseSideQuests: loose.filter((quest) => !inHistory(quest)),
+      // Del más reciente al más viejo.
+      looseHistory: loose
+        .filter((quest) => inHistory(quest) && (quest.completedDay ?? quest.skippedDay)! >= oldest)
+        .sort((a, b) => (b.completedDay ?? b.skippedDay ?? '').localeCompare(a.completedDay ?? a.skippedDay ?? '')),
     }
   })
 }
@@ -401,7 +421,11 @@ export async function getAiContext(db: GameDatabase, today: GameDay) {
         const own = quests.filter((quest) => quest.campaignId === campaign.id)
         return campaignState(campaign.acts, own).currentIndex !== null
       })
-      .map((campaign) => ({ title: campaign.title, skill: pathOf(skills, campaign.skillId) }))
+      .map((campaign) => ({
+        title: campaign.title,
+        skill: pathOf(skills, campaign.skillId),
+        hours: campaignHours(campaign),
+      }))
     const habits = (await db.habits.toArray()).filter((habit) => isActiveOn(habit, today)).map((b) => b.title)
     // Solo las rutas hasta las hojas: las ramas intermedias ya van incluidas en ellas.
     const parents = new Set([...skills.values()].map((skill) => skill.parentId))

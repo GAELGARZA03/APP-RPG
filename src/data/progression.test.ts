@@ -771,7 +771,7 @@ describe('Contexto para la IA', () => {
 
     const context = await getAiContext(db, gameDayOf(day(0)))
     expect(context).toMatchObject({ level: 1, streak: 0, habits: ['Agua'] })
-    expect(context.campaigns).toEqual([{ title: 'Del silencio al escenario', skill: 'Música › Guitarra' }])
+    expect(context.campaigns).toEqual([{ title: 'Del silencio al escenario', skill: 'Música › Guitarra', hours: 4 }])
     expect(context.skillPaths).toContain('Música › Guitarra › Ritmo')
   })
 })

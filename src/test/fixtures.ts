@@ -30,6 +30,7 @@ export const guitarDesign: CampaignDesign = {
       { obstacle: 'Cambios lentos', solution: 'Metrónomo a velocidad baja.' },
     ],
     duration: '12 semanas',
+    hoursPerWeek: 4,
   },
   skills: { area: 'Música', branch: 'Guitarra', leaves: ['Fundamentos', 'Acordes abiertos', 'Ritmo', 'Repertorio'] },
   acts: [

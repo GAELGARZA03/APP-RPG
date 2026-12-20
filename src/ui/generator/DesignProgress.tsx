@@ -5,25 +5,38 @@ import { Check, LoaderCircle, Sparkles } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
-/** Pasos que se muestran mientras el modelo principal diseña. Avanzan con el tiempo; el último espera la respuesta. */
+/**
+ * Pasos que se muestran mientras la IA diseña. Es una sola llamada y la app no sabe en qué parte va: los pasos
+ * avanzan con el tiempo esperado y el último dice honestamente que sigue esperando, con un contador.
+ */
 const DESIGN_STAGES = [
   'Analizando tu meta y tus respuestas',
   'Trazando las fases del camino',
   'Diseñando las misiones de la Fase 1',
   'Forjando la misión jefe',
 ]
-const STAGE_SECONDS = 6
+/** Segundo en que empieza cada paso (modelo principal; con el rápido, todo va 4 veces más rápido). */
+const STAGE_STARTS = [0, 10, 25, 45]
+/** Mientras llega la respuesta, el último paso va cambiando de mensaje para que no se vea atorado. */
+const WAITING_MESSAGES = [
+  'Revisando que el plan quepa en tu tiempo',
+  'Ajustando la dificultad de cada fase',
+  'Buscando misiones de práctica que de verdad sirvan',
+  'Últimos detalles: esto ya casi sale',
+]
 
 export function DesignProgress({ fast, status }: { fast: boolean; status: CallStatus | null }) {
-  const [stage, setStage] = useState(0)
+  const [seconds, setSeconds] = useState(0)
 
   useEffect(() => {
-    const timer = setInterval(
-      () => setStage((value) => Math.min(value + 1, DESIGN_STAGES.length - 1)),
-      (fast ? 2 : STAGE_SECONDS) * 1000,
-    )
+    const started = Date.now()
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000)
     return () => clearInterval(timer)
-  }, [fast])
+  }, [])
+  const scale = fast ? 4 : 1
+  const stage = STAGE_STARTS.filter((start) => seconds >= start / scale).length - 1
+  const lastStage = DESIGN_STAGES.length - 1
+  const waiting = stage === lastStage ? Math.floor((seconds - STAGE_STARTS[lastStage] / scale) / 8) : -1
 
   return (
     <div role="status" aria-label="Diseñando tu campaña" className="flex flex-col gap-4 py-4">
@@ -67,7 +80,17 @@ export function DesignProgress({ fast, status }: { fast: boolean; status: CallSt
                   <span className="font-display text-xs font-bold">{index + 1}</span>
                 )}
               </span>
-              <span className={cn(active && 'font-medium text-ink', !active && !done && 'text-muted')}>{label}</span>
+              <span
+                className={cn('min-w-0 flex-1', active && 'font-medium text-ink', !active && !done && 'text-muted')}
+              >
+                {label}
+                {active && index === lastStage && waiting >= 0 && (
+                  <span className="block text-xs font-normal text-muted">
+                    {WAITING_MESSAGES[waiting % WAITING_MESSAGES.length]}…
+                  </span>
+                )}
+              </span>
+              {active && <span className="text-xs text-muted tabular-nums">{seconds} s</span>}
             </motion.li>
           )
         })}
@@ -84,7 +107,7 @@ export function DesignProgress({ fast, status }: { fast: boolean; status: CallSt
         <p className="text-center text-xs text-muted">
           {fast
             ? 'Diseñando con el modelo rápido…'
-            : 'El modelo principal está pensando a fondo. Puede tardar hasta un minuto.'}
+            : 'El modelo principal está pensando a fondo: suele tardar de 1 a 2 minutos. Puedes dejar la app abierta.'}
         </p>
       )}
     </div>

@@ -2,6 +2,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CalendarCheck,
+  Link2,
+  PartyPopper,
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -22,8 +25,16 @@ import { useEffect, useState } from 'react'
 import { runHabitAnalysis } from '../../ai/habitAnalysis'
 import { aiSession } from '../../ai/session'
 import { db } from '../../data/appDb'
-import type { Habit } from '../../data/db'
-import { formatClock, getHabitStats, MIN_TIME_SAMPLES, type HabitInsight } from '../../data/gameStore'
+import type { Habit, HabitState } from '../../data/db'
+import {
+  formatClock,
+  getHabitStats,
+  MIN_TIME_SAMPLES,
+  nextHabitState,
+  setHabitState,
+  type HabitInsight,
+} from '../../data/gameStore'
+import { haptic } from '../../platform/haptics'
 import { addDays, weekdayOf, type GameDay } from '../../game/gameDay'
 import { isAutoMissed } from '../../data/store/habits'
 import { isScheduledOn } from '../../data/store/shared'
@@ -96,6 +107,22 @@ export function HabitDetailScreen(props: {
     >
       {stats && habit && (
         <div className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-10">
+          {(habit.anchor || habit.celebration) && (
+            <div className="flex flex-col gap-1 rounded-2xl border border-white/[0.06] bg-void/40 p-3 text-sm">
+              {habit.anchor && (
+                <p className="flex items-center gap-2">
+                  <Link2 aria-hidden className="size-4 shrink-0 text-info" />
+                  Después de {habit.anchor}
+                </p>
+              )}
+              {habit.celebration && (
+                <p className="flex items-center gap-2 text-muted">
+                  <PartyPopper aria-hidden className="size-4 shrink-0 text-signal" />
+                  {habit.celebration}
+                </p>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <Tile
               icon={Flame}
@@ -237,6 +264,8 @@ function HabitCalendar(props: {
   onMonth: (amount: -1 | 1) => void
 }) {
   const { habit, logs, month, today } = props
+  // Corregir días: apagado por defecto, para no cambiar nada por accidente al solo ver el calendario.
+  const [editing, setEditing] = useState(false)
   const [year, number] = month.split('-').map(Number)
   const first = `${month}-01`
   const length = new Date(Date.UTC(year, number, 0)).getUTCDate()
@@ -297,12 +326,21 @@ function HabitCalendar(props: {
                   : scheduled && past
                     ? 'sin registrar'
                     : ''
+          const editable = editing && scheduled && day <= today
           return (
-            <div
+            <button
               key={day}
+              type="button"
+              disabled={!editable}
+              onClick={() => {
+                // Un «no hecho» automático no está guardado: el siguiente toque lo marca como hecho.
+                void setHabitState(db, habit.id, day, nextHabitState((logs.get(day) as HabitState | undefined) ?? null))
+                haptic('tap')
+              }}
               aria-label={`${Number(day.slice(8))}${label ? `: ${label}` : ''}`}
               className={cn(
                 'relative grid aspect-square place-items-center rounded-lg text-xs font-semibold tabular-nums',
+                editable && 'outline-1 outline-white/25 outline-dashed active:scale-90',
                 state === 'done' && 'bg-signal text-void',
                 state === 'half' && 'bg-signal/35 text-ink',
                 state === 'missed' && 'bg-ember/15 text-ember',
@@ -312,9 +350,21 @@ function HabitCalendar(props: {
               )}
             >
               {state === 'missed' ? <X aria-hidden className="size-4" /> : Number(day.slice(8))}
-            </div>
+            </button>
           )
         })}
+      </div>
+      <div className="mt-3 flex flex-col items-center gap-1.5">
+        <Button size="sm" variant={editing ? 'primary' : 'outline'} onClick={() => setEditing((value) => !value)}>
+          {editing ? <Check aria-hidden /> : <Pencil aria-hidden />}
+          {editing ? 'Listo' : 'Corregir días'}
+        </Button>
+        {editing && (
+          <p className="text-center text-[11px] text-muted">
+            Toca un día para cambiarlo: hecho → a medias → no hecho → vacío. Solo hoy y ayer dan XP; los demás cuentan
+            para tu racha como registro.
+          </p>
+        )}
       </div>
       <p className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-muted">
         <span className="flex items-center gap-1">

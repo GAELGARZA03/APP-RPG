@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   AlarmClock,
+  Link2,
   Check,
   Clock,
   FastForward,
@@ -423,6 +424,12 @@ export function TaskDetail(props: {
                     })}
                   </ol>
                 </section>
+              )}
+
+              {view.kind === 'habit' && view.task.anchor && (
+                <InfoRow icon={Link2} label="Ancla">
+                  {`Después de ${view.task.anchor}`}
+                </InfoRow>
               )}
 
               {(view.task.why || view.task.tip) && (

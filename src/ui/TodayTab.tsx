@@ -106,6 +106,7 @@ export function TodayTab(props: {
               done={habit.doneToday}
               stepCount={habit.steps?.length ?? 0}
               stepsDone={habit.stepsDoneToday}
+              subtitle={habit.anchor ? `Después de ${habit.anchor}` : undefined}
               onToggle={() => void toggle(habit)}
               onOpen={() => onOpen({ kind: 'habit', id: habit.id })}
             />

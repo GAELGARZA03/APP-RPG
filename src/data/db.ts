@@ -33,6 +33,10 @@ export interface Habit extends TaskDetail {
   title: string
   /** Emoji opcional que se muestra en la libreta. */
   emoji?: string
+  /** Ancla: lo que ya haces y tras lo cual toca el hábito («lavarme la cara en la noche»). */
+  anchor?: string
+  /** Frase propia que sale al marcarlo («¡Eso, Gael! Otro día más»). */
+  celebration?: string
   difficulty: Difficulty
   frequency: HabitFrequency
   /** Posición en la libreta (menor, más a la izquierda). */
@@ -110,6 +114,8 @@ export interface CampaignAnalysis {
   successCriteria: string
   obstacles: Array<{ obstacle: string; solution: string }>
   duration: string
+  /** Horas por semana que pide el plan (las estima la IA). */
+  hoursPerWeek?: number
 }
 
 export interface Campaign {
@@ -351,6 +357,8 @@ export interface NotificationSettings {
   enabled: boolean
   /** Qué tanto avisa la app: bajo (1 al día), medio (2) o alto (3, y más avisos de misiones por vencer). */
   level?: NotificationLevel
+  /** Mensajes con personalidad escritos por la IA para cada hábito y campaña. */
+  aiMessages?: boolean
   morning: string
   afternoon: string
   night: string
@@ -410,8 +418,20 @@ export interface ProfileSettings {
   photo: string | null
 }
 
+/**
+ * Mensajes con personalidad que escribió la IA, por hábito o campaña (id → mensajes). Se rehacen cada semana o
+ * cuando cambian tus hábitos y campañas. No viajan en el respaldo.
+ */
+export interface AiNudges {
+  id: 'aiNudges'
+  generatedAt: number
+  /** Huella de los hábitos y campañas con los que se escribieron. */
+  key: string
+  messages: Record<string, Array<{ title: string; body: string }>>
+}
+
 export type Setting =
-  NotificationSettings | BackupInfo | AiSettings | CosmeticSettings | ProfileSettings | PrefsSettings
+  NotificationSettings | BackupInfo | AiSettings | CosmeticSettings | ProfileSettings | PrefsSettings | AiNudges
 
 export class GameDatabase extends Dexie {
   habits!: EntityTable<Habit, 'id'>

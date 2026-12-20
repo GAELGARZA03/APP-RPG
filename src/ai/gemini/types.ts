@@ -50,6 +50,8 @@ export interface CampaignDesign {
     successCriteria: string
     obstacles: Array<{ obstacle: string; solution: string }>
     duration: string
+    /** Horas por semana que pide el plan. */
+    hoursPerWeek?: number
   }
   skills: { area: string; branch: string; leaves: string[] }
   acts: Array<{ title: string; goal: string; difficulty: Difficulty }>
@@ -63,7 +65,7 @@ export interface CampaignDesign {
 export interface PlayerContext {
   level: number
   streak: number
-  campaigns: Array<{ title: string; skill: string | null }>
+  campaigns: Array<{ title: string; skill: string | null; hours?: number | null }>
   habits: string[]
   skillPaths: string[]
 }

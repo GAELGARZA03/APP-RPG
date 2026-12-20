@@ -68,6 +68,7 @@ const analysis = z.object({
   successCriteria: text(600),
   obstacles: z.array(z.object({ obstacle: text(300), solution: text(400) })).max(6),
   duration: text(120),
+  hoursPerWeek: z.number().min(0).max(80).optional(),
 })
 
 const brief = z.object({
@@ -119,6 +120,8 @@ const dataSchema = z.object({
       difficulty,
       ...detail,
       emoji: text(16).optional(),
+      anchor: text(120).optional(),
+      celebration: text(120).optional(),
       frequency: z.discriminatedUnion('kind', [
         z.object({ kind: z.literal('daily') }),
         z.object({ kind: z.literal('weekdays'), days: z.array(z.number().int().min(0).max(6)).min(1).max(7) }),
@@ -344,6 +347,7 @@ const dataSchema = z.object({
           id: z.literal('notifications'),
           enabled: z.boolean(),
           level: z.enum(['low', 'medium', 'high']).optional(),
+          aiMessages: z.boolean().optional(),
           morning: time,
           afternoon: time,
           night: time,

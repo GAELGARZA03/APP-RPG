@@ -18,7 +18,10 @@ export type { DueQuest } from './store/due'
 export { formatClock, getHabitStats, habitAnalysisInput, MIN_TIME_SAMPLES, WEEKDAY_NAMES } from './store/habitStats'
 export type { HabitInsight, HabitStats } from './store/habitStats'
 export type { ActCompletion, Outcome, TaskChanges, TaskInput, TaskRef } from './store/shared'
-export { getHud, getWeek } from './store/hud'
+export { getHud, getStreakHistory, getWeek } from './store/hud'
+export { estimateWeeklyHours, getWorkload, WEEKLY_HOURS_LIMIT } from './store/workload'
+export type { Workload } from './store/workload'
+export type { StreakDay, StreakHistory } from './store/hud'
 export type { Hud, WeekDay, WeekDayStatus } from './store/hud'
 export {
   archiveHabit,

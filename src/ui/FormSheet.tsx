@@ -29,6 +29,9 @@ export interface FormValues {
   frequency?: HabitFrequency
   /** Hora del recordatorio (HH:MM) o `null` sin recordatorio. */
   reminder?: string | null
+  /** Solo en hábitos: ancla («después de…») y frase de celebración; vacías, se quitan. */
+  anchor?: string
+  celebration?: string
   /** Solo en misiones: fecha límite, o `null` sin fecha. */
   due?: QuestDue | null
 }
@@ -57,7 +60,7 @@ export interface FormSheetProps {
   initialSteps?: string[]
   danger?: { label: string; confirmLabel: string; action: () => Promise<void> }
   /** Pide emoji y frecuencia (hábitos). */
-  habit?: { emoji?: string; frequency?: HabitFrequency; reminder?: string }
+  habit?: { emoji?: string; frequency?: HabitFrequency; reminder?: string; anchor?: string; celebration?: string }
   /** Pide fecha límite (misiones sueltas y de campaña). */
   quest?: { due?: QuestDue }
   onSubmit: (values: FormValues) => Promise<void>
@@ -79,6 +82,8 @@ export function FormSheet(props: FormSheetProps) {
   const [mode, setMode] = useState<HabitFrequency['kind']>(props.habit?.frequency?.kind ?? 'daily')
   const [times, setTimes] = useState(props.habit?.frequency?.kind === 'timesPerWeek' ? props.habit.frequency.times : 3)
   const [reminder, setReminder] = useState(props.habit?.reminder ?? '')
+  const [anchor, setAnchor] = useState(props.habit?.anchor ?? '')
+  const [celebration, setCelebration] = useState(props.habit?.celebration ?? '')
   const [dueDay, setDueDay] = useState<GameDay | null>(props.quest?.due?.day ?? null)
   const [dueTime, setDueTime] = useState(props.quest?.due?.time ?? '')
   const [confirming, setConfirming] = useState(false)
@@ -111,6 +116,8 @@ export function FormSheet(props: FormSheetProps) {
               ? { kind: 'weekdays', days: [...weekdays].sort() }
               : { kind: 'daily' }) as HabitFrequency,
           reminder: /^\d{2}:\d{2}$/.test(reminder) ? reminder : null,
+          anchor: anchor.trim(),
+          celebration: celebration.trim(),
         }
       : {}
     const questFields = props.quest
@@ -253,6 +260,28 @@ export function FormSheet(props: FormSheetProps) {
                   Hoy ya pasó esa hora: el primer aviso llegará el próximo día que toque.
                 </p>
               )}
+            </Field>
+            <Field
+              label="Después de… (opcional)"
+              hint="Algo que ya haces diario y tras lo cual toca este hábito. Lo que ya haces se vuelve tu recordatorio."
+            >
+              <Input
+                value={anchor}
+                onChange={(event) => setAnchor(event.target.value)}
+                maxLength={80}
+                placeholder="lavarme la cara en la noche"
+              />
+            </Field>
+            <Field
+              label="Celebración (opcional)"
+              hint="La frase que sale al marcarlo. Si la dejas vacía, la app pone una con tu nombre."
+            >
+              <Input
+                value={celebration}
+                onChange={(event) => setCelebration(event.target.value)}
+                maxLength={80}
+                placeholder="¡Eso! Otro día más"
+              />
             </Field>
           </>
         )}

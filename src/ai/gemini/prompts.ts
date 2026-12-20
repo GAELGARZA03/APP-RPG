@@ -40,6 +40,7 @@ Qué devolver:
 - analysis.successCriteria: una frase verificable que complete "Lo lograste cuando…", con cantidades.
 - analysis.obstacles: de 2 a 4 obstáculos probables para ESTA meta y ESTE jugador, cada uno con una solución concreta.
 - analysis.duration: duración total estimada ("12 semanas").
+- analysis.hoursPerWeek: horas por semana que pide este plan (un número, por ejemplo 4). Debe caber en lo que el jugador dijo que tiene. Si el contexto dice que ya dedica muchas horas a otras campañas, propón un plan más ligero y dilo en el diagnóstico.
 - acts: de 2 a 5 actos según el tamaño real de la meta. Una meta de un par de semanas tiene 2; un proyecto de varios meses, 4 o 5. No uses siempre el mismo número. Cada acto tiene un title corto, un goal de una frase con el resultado y el tramo de tiempo ("Semanas 1 a 3: sonar limpio con 4 acordes") y una difficulty que nunca baja de un acto al siguiente. El último acto es el de la prueba final.
 - missions: SOLO las misiones del Acto 1. La cantidad depende de lo que ese acto necesite, entre 2 y 6: no uses un número fijo. Van de fácil a difícil, y la primera se puede hacer hoy mismo en menos de 20 minutos. Los demás actos se detallarán después, según cómo le vaya al jugador.
 - boss: la misión jefe que cierra el último acto. Dificultad 4 o 5, claramente distinta de las demás: una demostración o entrega final que prueba el criterio de éxito (tocar ante alguien, publicar, presentar, competir). Su último objetivo pide dejar evidencia (foto o nota) en la bitácora.

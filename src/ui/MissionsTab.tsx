@@ -1,5 +1,18 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Castle, Check, ChevronDown, ChevronRight, Crown, Flag, Flame, ListTodo, Lock, Plus, Sparkles } from 'lucide-react'
+import {
+  Castle,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Crown,
+  Flag,
+  Flame,
+  History,
+  ListTodo,
+  Lock,
+  Plus,
+  Sparkles,
+} from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { db } from '../data/appDb'
@@ -31,7 +44,8 @@ export function MissionsTab(props: {
   onOutcome: (outcome: Outcome, ref: TaskRef, fromDetail: boolean) => void
 }) {
   const { onGenerate, onCreateCampaign, onOpenCampaign, onCreateQuest, onOpen, onOutcome } = props
-  const missions = useLiveQuery(() => getMissions(db), [])
+  const today = gameDayOf(new Date())
+  const missions = useLiveQuery(() => getMissions(db, today), [today])
   const streaks = useLiveQuery(() => getCampaignStreaks(db, gameDayOf(new Date())), [missions])
 
   async function toggle(quest: SideQuest) {
@@ -113,8 +127,57 @@ export function MissionsTab(props: {
           <Plus aria-hidden />
           Side Quest suelta
         </Button>
+        {missions.looseHistory.length > 0 && (
+          <LooseHistory quests={missions.looseHistory} onOpen={(id) => onOpen({ kind: 'sideQuest', id })} />
+        )}
       </Card>
     </>
+  )
+}
+
+const shortDate = (day: string) => {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(year, month - 1, date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
+}
+
+/**
+ * Historial de Side Quests sueltas: las completadas o saltadas antes de hoy (últimos 30 días). Plegado por defecto
+ * para que la lista no haga ruido; desde aquí se abren (y se pueden deshacer).
+ */
+function LooseHistory({ quests, onOpen }: { quests: SideQuest[]; onOpen: (id: string) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section aria-label="Historial de Side Quests" className="mt-3 border-t border-white/[0.06] pt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center gap-2 text-left text-sm text-muted"
+      >
+        <History aria-hidden className="size-4 shrink-0" />
+        <span className="flex-1">Historial · {quests.length}</span>
+        <ChevronDown aria-hidden className={cn('size-4 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <ul className="flex flex-col">
+          {quests.map((quest) => (
+            <li key={quest.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(quest.id)}
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-1 text-left text-sm active:bg-white/[0.04]"
+              >
+                <Check aria-hidden className="size-4 shrink-0 text-signal" />
+                <span className="min-w-0 flex-1 truncate text-ink/80">{quest.title}</span>
+                <span className="shrink-0 text-xs text-muted">
+                  {quest.completedDay ? shortDate(quest.completedDay) : 'Saltada'}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 

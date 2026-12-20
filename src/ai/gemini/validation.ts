@@ -65,8 +65,12 @@ export const designSchema = z.object({
         .default([])
         .transform((list) => list.filter((item) => item.obstacle).slice(0, 4)),
       duration: optionalText(60),
+      hoursPerWeek: z.coerce
+        .number()
+        .catch(0)
+        .transform((value) => Math.min(80, Math.max(0, Math.round(value * 10) / 10))),
     })
-    .default({ diagnosis: '', successCriteria: '', obstacles: [], duration: '' }),
+    .default({ diagnosis: '', successCriteria: '', obstacles: [], duration: '', hoursPerWeek: 0 }),
   skills: z
     .object({
       area: optionalText(40),

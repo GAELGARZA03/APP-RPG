@@ -3,7 +3,7 @@
 import { addDays, gameDayOf, type GameDay } from '../../game/gameDay'
 import { campaignState, isResolved } from '../../game/rules'
 import type { GameDatabase, NotificationLevel, NotificationTarget } from '../db'
-import { getNotificationSettings } from '../settings'
+import { getAiNudges, getNotificationSettings } from '../settings'
 import { daysBetween, dueMoment } from './due'
 import { getReminderPlan } from './habits'
 import { getHud } from './hud'
@@ -192,17 +192,30 @@ export async function getNotificationPlan(db: GameDatabase, now = new Date()) {
   const items: PlannedNotification[] = []
 
   // Hábitos con hora: el texto cambia según el día.
+  // Mensajes con personalidad escritos por la IA (si están activados y ya se generaron).
+  const aiNudges = settings.enabled && settings.aiMessages ? await getAiNudges(db) : null
+  const aiFor = (id: string, seed: string) => {
+    const options = aiNudges?.messages[id]
+    return options?.length ? options[hash(seed) % options.length] : null
+  }
+
   const habitPlan = await getReminderPlan(db, now)
   let habitId: number = NOTIFICATION_IDS.habit.from
   for (const habit of habitPlan) {
     for (const date of habit.at) {
       if (habitId > NOTIFICATION_IDS.habit.to) break
+      const ai = aiFor(habit.habitId, `${habit.habitId}${date.getTime()}`)
       items.push({
         id: habitId++,
         group: 'habit',
         at: date,
-        title: `${habit.emoji ? `${habit.emoji} ` : ''}${habit.title}`,
-        body: HABIT_BODIES[hash(`${habit.habitId}${date.getTime()}`) % HABIT_BODIES.length],
+        title: ai?.title ?? `${habit.emoji ? `${habit.emoji} ` : ''}${habit.title}`,
+        // Con ancla, el aviso la recuerda: lo que ya haces es la señal.
+        body:
+          ai?.body ??
+          (habit.anchor
+            ? `Después de ${habit.anchor}, te toca. Hazlo aunque sea en su versión mínima.`
+            : HABIT_BODIES[hash(`${habit.habitId}${date.getTime()}`) % HABIT_BODIES.length]),
         target: { kind: 'habit', id: habit.habitId },
       })
     }
@@ -298,7 +311,10 @@ export async function getNotificationPlan(db: GameDatabase, now = new Date()) {
         const comeback = COMEBACK.filter((stage) => offset >= stage.from).at(-1)
         // Si no abres la app, un solo aviso al día (el primero del nivel): insistir más molesta.
         if (comeback && slot !== SLOTS_BY_LEVEL[level][0]) continue
-        if (comeback) message = pick(comeback.messages, context, day)
+        // Con mensajes de la IA, los «te extrañamos» hablan de uno de tus hábitos o campañas.
+        const aiPool = aiNudges ? Object.values(aiNudges.messages).flat() : []
+        if (comeback && aiPool.length > 0) message = aiPool[hash(day) % aiPool.length]
+        else if (comeback) message = pick(comeback.messages, context, day)
         else if (offset === 0 && fulfilledToday && slot === 'afternoon') continue
         else if (offset === 0 && fulfilledToday && slot === 'night') message = pick(CELEBRATIONS, context, seed)
         else if (offset === 0 && slot === 'night' && context.pending) message = MISSING

@@ -54,8 +54,9 @@ export const DESIGN_JSON_SCHEMA = {
           items: { type: 'object', properties: { obstacle: text, solution: text }, required: ['obstacle', 'solution'] },
         },
         duration: text,
+        hoursPerWeek: { type: 'number', minimum: 0, maximum: 80 },
       },
-      required: ['diagnosis', 'successCriteria', 'obstacles', 'duration'],
+      required: ['diagnosis', 'successCriteria', 'obstacles', 'duration', 'hoursPerWeek'],
     },
     skills: {
       type: 'object',

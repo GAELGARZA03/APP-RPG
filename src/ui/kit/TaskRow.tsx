@@ -1,4 +1,4 @@
-import { AlarmClock, ChevronRight, ListChecks } from 'lucide-react'
+import { AlarmClock, ChevronRight, Link2, ListChecks } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { Difficulty } from '../../game/rules'
 import { Badge } from './Badge'
@@ -20,6 +20,8 @@ export function TaskRow(props: {
   stepsDone?: number
   /** Fecha límite, si tiene. */
   due?: { label: string; overdue: boolean } | null
+  /** Renglón corto bajo el título (por ejemplo, el ancla de un hábito). */
+  subtitle?: string
   onToggle: () => void
   onOpen: () => void
 }) {
@@ -53,6 +55,12 @@ export function TaskRow(props: {
           >
             {title}
           </span>
+          {props.subtitle && !done && (
+            <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+              <Link2 aria-hidden className="size-3.5 shrink-0" />
+              <span className="line-clamp-1">{props.subtitle}</span>
+            </span>
+          )}
           {/* La fecha va en su propio renglón para que no se amontone con las etiquetas. */}
           {props.due && !done && (
             <span

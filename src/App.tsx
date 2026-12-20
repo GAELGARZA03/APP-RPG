@@ -5,12 +5,12 @@ import {
   Bell,
   BellRing,
   ChevronRight,
-  Flame,
   Gift,
   Lock,
   Menu,
   NotebookPen,
   NotebookTabs,
+  PartyPopper,
   Repeat,
   Skull,
   Sparkles,
@@ -54,6 +54,7 @@ import { goldForXp } from './game/rules'
 import { haptic, setHapticsEnabled } from './platform/haptics'
 import { isTestBuild } from './platform/build'
 import { notificationsSupported, syncNotifications } from './platform/notifications'
+import { ensureAiNudges } from './ai/aiNudges'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { ActCelebration } from './ui/ActCelebration'
 import { runBack } from './ui/backStack'
@@ -75,6 +76,7 @@ import {
 } from './ui/lazyScreens'
 import { Logo } from './ui/kit/Logo'
 import { SideMenu } from './ui/menu/SideMenu'
+import { StreakSheet } from './ui/StreakSheet'
 import { MissionsTab } from './ui/MissionsTab'
 import { HabitsSheet } from './ui/notebook/HabitsSheet'
 import { Screen } from './ui/Screen'
@@ -108,6 +110,7 @@ type Sheet =
   | { kind: 'profile' }
   | { kind: 'review'; weekStart: GameDay }
   | { kind: 'habits' }
+  | { kind: 'streak' }
 
 /** Pantallas completas que se abren sobre las pestañas. */
 type FullScreen =
@@ -121,7 +124,7 @@ type FullScreen =
   | { kind: 'habit'; habitId: string }
   | { kind: 'inbox' }
 
-type FormSheetKind = Exclude<Sheet, { kind: 'generate' | 'settings' | 'profile' | 'review' | 'habits' }>
+type FormSheetKind = Exclude<Sheet, { kind: 'generate' | 'settings' | 'profile' | 'review' | 'habits' | 'streak' }>
 
 function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
   switch (sheet.kind) {
@@ -143,7 +146,13 @@ function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
         withDetails: true,
         initialDescription: sheet.habit.description,
         initialSteps: sheet.habit.steps,
-        habit: { emoji: sheet.habit.emoji, frequency: sheet.habit.frequency, reminder: sheet.habit.reminder },
+        habit: {
+          emoji: sheet.habit.emoji,
+          frequency: sheet.habit.frequency,
+          reminder: sheet.habit.reminder,
+          anchor: sheet.habit.anchor,
+          celebration: sheet.habit.celebration,
+        },
         onSubmit: (values) => updateHabit(db, sheet.habit.id, values),
         danger: {
           label: 'Archivar hábito',
@@ -200,6 +209,20 @@ function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
         },
       }
   }
+}
+
+/** Frases de celebración de la app cuando el hábito no tiene una propia. */
+const CELEBRATIONS = [
+  '¡Eso{name}! Un día más',
+  'Así se construye{name}',
+  '¡Bien{name}! Otro voto por quien quieres ser',
+  '{habit}: listo. ¡Sigue así!',
+  'Pequeño pero diario: ¡eso cuenta!',
+]
+
+function celebrationFor(habit: string, name: string): string {
+  const text = CELEBRATIONS[Math.floor(Math.random() * CELEBRATIONS.length)]
+  return text.replace('{name}', name ? `, ${name.split(' ')[0]}` : '').replace('{habit}', habit)
 }
 
 const TOAST_OFFSET = { bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }
@@ -295,18 +318,26 @@ export function App() {
         outcome.session && outcome.session.done < outcome.session.total
           ? `Sesión ${outcome.session.done} de ${outcome.session.total} · `
           : ''
+      // Un hábito celebra con su frase (o una de la app con tu nombre); el XP va debajo.
+      if (ref.kind === 'habit') {
+        void db.habits.get(ref.id).then((habit) => {
+          toast(habit?.celebration || celebrationFor(habit?.title ?? '', profile?.name ?? ''), {
+            description: reward,
+            icon: <PartyPopper aria-hidden className="size-5 text-signal" />,
+            duration: 2200,
+          })
+        })
+        return void announceEarnedRewards()
+      }
       toast(outcome.boss ? `¡Jefe derrotado! ${reward}` : `${session}${reward}`, {
         icon: outcome.boss ? (
           <Skull aria-hidden className="size-5 text-ember" />
         ) : (
           <Star aria-hidden className="size-5 text-signal" />
         ),
-        duration: fromDetail || ref.kind === 'habit' ? 1800 : 4000,
+        duration: fromDetail ? 1800 : 4000,
         // Desde una fila se ofrece dejar evidencia; en el detalle la bitácora ya está a la vista.
-        action:
-          !fromDetail && ref.kind !== 'habit'
-            ? { label: 'Añadir evidencia', onClick: () => void openDetail(ref) }
-            : undefined,
+        action: !fromDetail ? { label: 'Añadir evidencia', onClick: () => void openDetail(ref) } : undefined,
       })
     }
     if (outcome.act) {
@@ -415,6 +446,11 @@ export function App() {
   }, [])
   const unread = useLiveQuery(() => countUnread(db, new Date()), [minuteTick, planTick])
 
+  // Mensajes con personalidad: si están activados, se escriben con la IA una vez por semana (o al cambiar algo).
+  useEffect(() => {
+    if (notificationSettings?.enabled && notificationSettings.aiMessages) void ensureAiNudges()
+  }, [notificationSettings?.enabled, notificationSettings?.aiMessages, planTick])
+
   // Tocar una notificación abre lo que avisa (la misión, el hábito o Hoy) y la marca como vista.
   useEffect(() => {
     if (!notificationsSupported) return
@@ -515,14 +551,7 @@ export function App() {
               onOpenDiary={openDiary}
               onReview={(weekStart) => setSheet({ kind: 'review', weekStart })}
               onOpen={(ref) => void openDetail(ref)}
-              onStreakInfo={() =>
-                toast('Cómo funciona la racha', {
-                  description:
-                    'La racha cuenta días seguidos con avance: completar una misión o hacer un hábito (aunque sea a medias o lo marques después). Un día sin nada la reinicia. Bono: cada día con avance suma +5 % de XP, hasta +50 %; cada día sin nada lo parte a la mitad (50 % → 25 % → 10 % → 5 % → 0 %). Un ✓ punteado es un día marcado después: cuenta para la racha, pero sin XP.',
-                  icon: <Flame aria-hidden className="size-5 text-signal" />,
-                  duration: 6000,
-                })
-              }
+              onStreakInfo={() => setSheet({ kind: 'streak' })}
               onOutcome={handleOutcome}
             />
           )}
@@ -752,6 +781,7 @@ export function App() {
           />
         </Suspense>
       )}
+      {sheet?.kind === 'streak' && <StreakSheet today={today} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'habits' && (
         <HabitsSheet
           today={today}
@@ -767,7 +797,8 @@ export function App() {
         sheet.kind !== 'settings' &&
         sheet.kind !== 'profile' &&
         sheet.kind !== 'review' &&
-        sheet.kind !== 'habits' && (
+        sheet.kind !== 'habits' &&
+        sheet.kind !== 'streak' && (
           <FormSheet key={JSON.stringify(sheet)} {...sheetProps(sheet)} onClose={() => setSheet(null)} />
         )}
 

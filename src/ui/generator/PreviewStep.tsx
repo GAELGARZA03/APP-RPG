@@ -1,5 +1,8 @@
 // Paso final del generador: vista previa editable del diseño antes de crear la campaña.
-import { Clock, Flag, Lock, Network, RotateCcw, Skull, Target } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Clock, Flag, Hourglass, Lock, Network, RotateCcw, Skull, Target } from 'lucide-react'
+import { db } from '../../data/appDb'
+import { getWorkload, WEEKLY_HOURS_LIMIT } from '../../data/gameStore'
 import { Badge } from '../kit/Badge'
 import { Button } from '../kit/Button'
 import { SectionLabel } from '../kit/Card'
@@ -71,6 +74,8 @@ export function PreviewStep(props: {
           </div>
         )}
       </section>
+
+      <WorkloadNotice newHours={draft.design.analysis.hoursPerWeek ?? 0} />
 
       <section aria-label="Fases" className="flex flex-col gap-2">
         <SectionLabel icon={Flag}>El camino · {draft.design.acts.length} fases</SectionLabel>
@@ -164,5 +169,46 @@ export function PreviewStep(props: {
         </Button>
       </div>
     </>
+  )
+}
+
+/**
+ * Cuántas horas por semana ya piden tus otras campañas y cuántas sumaría esta. Si el total pasa de
+ * ~10 horas, avisa antes de crearla (se puede crear igual).
+ */
+function WorkloadNotice({ newHours }: { newHours: number }) {
+  const workload = useLiveQuery(() => getWorkload(db), [])
+  if (!workload || (!newHours && workload.total === 0)) return null
+  const total = Math.round((workload.total + newHours) * 10) / 10
+  const heavy = total > WEEKLY_HOURS_LIMIT
+  const others = workload.campaigns.length
+  return (
+    <section
+      aria-label="Tu tiempo por semana"
+      className={cn(
+        'flex gap-3 rounded-2xl border p-3.5 text-sm leading-snug',
+        heavy ? 'border-ember/50 bg-ember/[0.07]' : 'border-white/[0.08] bg-void/40',
+      )}
+    >
+      <Hourglass aria-hidden className={cn('mt-0.5 size-5 shrink-0', heavy ? 'text-ember' : 'text-muted')} />
+      <div className="flex flex-col gap-1">
+        <p className="font-semibold">
+          {newHours > 0 ? `Esta campaña pide unas ${newHours} h por semana.` : 'Tu tiempo por semana'}
+        </p>
+        {others > 0 && (
+          <p className="text-muted">
+            Ya tienes {others} {others === 1 ? 'campaña activa' : 'campañas activas'}
+            {workload.total > 0 ? ` con unas ${workload.total} h por semana` : ''}
+            {newHours > 0 ? `: en total serían unas ${total} h.` : '.'}
+          </p>
+        )}
+        {heavy && (
+          <p className="text-ember">
+            Es bastante tiempo. ¿Te alcanza? Puedes crearla igual, terminar otra primero o pedirla más ligera con
+            «Rehacer».
+          </p>
+        )}
+      </div>
+    </section>
   )
 }

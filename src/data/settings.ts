@@ -1,6 +1,7 @@
 import { DEFAULT_FAST_MODEL, DEFAULT_MAIN_MODEL } from '../ai/models'
 import { DEFAULT_COSMETICS, type CosmeticChoice } from '../game/cosmetics'
 import type {
+  AiNudges,
   AiSettings,
   BackupInfo,
   CosmeticSettings,
@@ -112,4 +113,13 @@ export async function markBackupDone(db: GameDatabase, at: Date | string): Promi
     lastBackupAt: typeof at === 'string' ? at : at.toISOString(),
   }
   await db.settings.put(backup)
+}
+
+export async function getAiNudges(db: GameDatabase): Promise<AiNudges | null> {
+  const saved = await db.settings.get('aiNudges')
+  return saved?.id === 'aiNudges' ? saved : null
+}
+
+export async function saveAiNudges(db: GameDatabase, nudges: Omit<AiNudges, 'id'>): Promise<void> {
+  await db.settings.put({ id: 'aiNudges', ...nudges })
 }
