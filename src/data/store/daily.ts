@@ -4,6 +4,7 @@ import { dailyXp, isResolved, skillKey } from '../../game/rules'
 import type { Daily, GameDatabase } from '../db'
 import { getMissions } from './campaigns'
 import {
+  bonusDaysOf,
   FAILED,
   type Outcome,
   type TaskInput,
@@ -27,7 +28,7 @@ export async function getDailies(db: GameDatabase, today: GameDay) {
   return dailies.map((daily) => ({
     ...daily,
     done: daily.completedDay !== null,
-    xp: dailyXp(daily.difficulty, player.streak),
+    xp: dailyXp(daily.difficulty, bonusDaysOf(player)),
   }))
 }
 
@@ -186,7 +187,7 @@ export async function completeDaily(db: GameDatabase, id: string, now = new Date
     if (daily.day !== today) return { ...FAILED, blocked: 'locked' as const }
 
     const player = await settleClosedDays(db, today)
-    const xp = dailyXp(daily.difficulty, player.streak)
+    const xp = dailyXp(daily.difficulty, bonusDaysOf(player))
     await db.dailies.update(id, { completedDay: today, stepsDone: allSteps(daily.steps?.length ?? 0) })
     await db.xpEvents.add({
       id: crypto.randomUUID(),

@@ -497,7 +497,7 @@ export function App() {
               <BellRing aria-hidden className="size-5 shrink-0 text-ember" />
               <span className="flex-1">
                 <span className="block font-semibold text-ember">Activa tus recordatorios</span>
-                <span className="block text-muted">Tres avisos al día para cuidar tu racha.</span>
+                <span className="block text-muted">Avisos para cuidar tu racha y tus misiones.</span>
               </span>
               <ChevronRight aria-hidden className="size-5 text-ember" />
             </button>
@@ -518,7 +518,7 @@ export function App() {
               onStreakInfo={() =>
                 toast('Cómo funciona la racha', {
                   description:
-                    'Un día cuenta si completas una misión o haces un hábito (aunque sea a medias). Cada día de racha da +5 % de XP en hábitos y misiones del día, hasta +50 %. Un día sin nada la reduce a la mitad.',
+                    'La racha cuenta días seguidos con avance: completar una misión o hacer un hábito (aunque sea a medias o lo marques después). Un día sin nada la reinicia. Bono: cada día con avance suma +5 % de XP, hasta +50 %; cada día sin nada lo parte a la mitad (50 % → 25 % → 10 % → 5 % → 0 %). Un ✓ punteado es un día marcado después: cuenta para la racha, pero sin XP.',
                   icon: <Flame aria-hidden className="size-5 text-signal" />,
                   duration: 6000,
                 })

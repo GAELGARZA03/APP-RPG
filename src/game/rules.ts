@@ -28,8 +28,9 @@ export function levelProgress(totalXp: number) {
   return { level, xpIntoLevel, xpToNext: xpToNextLevel(level) }
 }
 
-export function streakBonusPercent(streak: number): number {
-  return Math.min(streak * STREAK_BONUS_PERCENT_PER_DAY, MAX_STREAK_BONUS_PERCENT)
+/** Bono de XP según los días de bono (no la racha). */
+export function streakBonusPercent(bonusDays: number): number {
+  return Math.min(bonusDays * STREAK_BONUS_PERCENT_PER_DAY, MAX_STREAK_BONUS_PERCENT)
 }
 
 /** XP de un hábito con el bono de racha. «A medias» da la mitad. */
@@ -51,14 +52,33 @@ export function isScheduledWeekday(
   return frequency.kind !== 'weekdays' || frequency.days.includes(weekday)
 }
 
+/** Racha: días seguidos con algún avance. Un día sin nada la reinicia. */
 export function nextStreak(streak: number, outcome: DayOutcome): number {
   switch (outcome) {
     case 'fulfilled':
       return streak + 1
     case 'failed':
-      return Math.floor(streak / 2)
+      return 0
     case 'neutral':
       return streak
+  }
+}
+
+/** Días de bono que llenan el tope (+50 % con +5 % por día): no se acumulan más allá. */
+export const MAX_BONUS_DAYS = MAX_STREAK_BONUS_PERCENT / STREAK_BONUS_PERCENT_PER_DAY
+
+/**
+ * Días de bono: cada día con avance suma uno (+5 %), sin pasar del tope (+50 %). Un día sin nada los parte a la
+ * mitad, así que el bono va 50 % → 25 % → 10 % → 5 % → 0 %: un mal día no borra todo, pero siempre se nota.
+ */
+export function nextBonusDays(bonusDays: number, outcome: DayOutcome): number {
+  switch (outcome) {
+    case 'fulfilled':
+      return Math.min(bonusDays + 1, MAX_BONUS_DAYS)
+    case 'failed':
+      return Math.floor(bonusDays / 2)
+    case 'neutral':
+      return bonusDays
   }
 }
 

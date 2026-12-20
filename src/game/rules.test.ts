@@ -9,6 +9,7 @@ import {
   levelProgress,
   lockMessage,
   mastery,
+  nextBonusDays,
   nextStreak,
   questXp,
   skillKey,
@@ -53,12 +54,29 @@ describe('Multiplicador de racha', () => {
 })
 
 describe('Racha', () => {
-  it('sube, se reduce a la mitad o se mantiene', () => {
+  it('sube, se reinicia al fallar un día o se mantiene', () => {
     expect(nextStreak(4, 'fulfilled')).toBe(5)
-    expect(nextStreak(9, 'failed')).toBe(4)
-    expect(nextStreak(1, 'failed')).toBe(0)
-    expect(nextStreak(0, 'failed')).toBe(0)
+    expect(nextStreak(9, 'failed')).toBe(0)
     expect(nextStreak(4, 'neutral')).toBe(4)
+  })
+
+  it('el bono sube igual, pero al fallar solo baja a la mitad', () => {
+    expect(nextBonusDays(4, 'fulfilled')).toBe(5)
+    expect(nextBonusDays(9, 'failed')).toBe(4)
+    expect(nextBonusDays(1, 'failed')).toBe(0)
+    expect(nextBonusDays(4, 'neutral')).toBe(4)
+  })
+
+  it('el bono no pasa del tope: con +50 % un día sin nada lo deja en +25 %', () => {
+    let bonus = 0
+    for (let day = 0; day < 28; day++) bonus = nextBonusDays(bonus, 'fulfilled')
+    expect(streakBonusPercent(bonus)).toBe(50)
+    const steps = []
+    for (let day = 0; day < 4; day++) {
+      bonus = nextBonusDays(bonus, 'failed')
+      steps.push(streakBonusPercent(bonus))
+    }
+    expect(steps).toEqual([25, 10, 5, 0])
   })
 })
 

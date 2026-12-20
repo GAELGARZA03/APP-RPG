@@ -5,6 +5,7 @@ import { dueLabel, dueMoment } from './due'
 import type { GameDatabase } from '../db'
 import { buildCampaignView } from './campaigns'
 import {
+  bonusDaysOf,
   type TaskRef,
   allTables,
   evidenceOf,
@@ -41,7 +42,7 @@ export async function getTaskDetail(db: GameDatabase, ref: TaskRef, today: GameD
         done: (await db.xpEvents.get({ taskId: ref.id, day: today })) !== undefined,
         state: (await db.habitLogs.get(`${ref.id}:${today}`))?.state ?? null,
         scheduledToday: isScheduledOn(task, today),
-        xp: habitXp(task.difficulty, player.streak),
+        xp: habitXp(task.difficulty, bonusDaysOf(player)),
         completions: await db.habitLogs
           .where('habitId')
           .equals(ref.id)
@@ -64,7 +65,7 @@ export async function getTaskDetail(db: GameDatabase, ref: TaskRef, today: GameD
         // Una misión del día caducada ya no se puede completar.
         lock: task.completedDay === null && task.day !== today ? 'Esta misión del día ya caducó' : null,
         done: task.completedDay !== null,
-        xp: dailyXp(task.difficulty, (await projectPlayer(db, today)).streak),
+        xp: dailyXp(task.difficulty, bonusDaysOf(await projectPlayer(db, today))),
         completions: task.completedDay ? 1 : 0,
         stepsDone: task.stepsDone ?? [],
         skill: pathOf(skills, task.skillId),

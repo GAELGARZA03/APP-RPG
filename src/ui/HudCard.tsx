@@ -1,4 +1,4 @@
-import { Check, Coins, Flame, Minus, Shield, X } from 'lucide-react'
+import { Check, Coins, Flame, Shield, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { ProfileSettings } from '../data/db'
 import type { Hud, WeekDay } from '../data/gameStore'
@@ -76,8 +76,8 @@ export function HudCard(props: {
 
 const DAY_STYLES: Record<WeekDay['status'], string> = {
   done: 'border-signal/60 bg-signal/20 text-signal',
+  late: 'border-dashed border-signal/60 text-signal/80',
   missed: 'border-ember/40 text-ember/80',
-  rest: 'border-white/10 text-muted',
   today: 'border-signal bg-void text-signal shadow-[0_0_14px_-4px_var(--color-signal)]',
   'today-done': 'border-signal bg-signal text-on-signal shadow-[0_0_18px_-4px_var(--color-signal)]',
   future: 'border-white/10',
@@ -85,17 +85,17 @@ const DAY_STYLES: Record<WeekDay['status'], string> = {
 
 const DAY_DESCRIPTIONS: Record<WeekDay['status'], string> = {
   done: 'con avance',
+  late: 'con avance marcado después (cuenta para la racha, sin XP)',
   missed: 'sin avance',
-  rest: 'sin avance',
   today: 'hoy, pendiente',
   'today-done': 'hoy, cumplido',
   future: 'próximo',
 }
 
 function DayIcon({ status }: { status: WeekDay['status'] }) {
-  if (status === 'done' || status === 'today-done') return <Check aria-hidden className="size-4" strokeWidth={3} />
+  if (status === 'done' || status === 'late' || status === 'today-done')
+    return <Check aria-hidden className="size-4" strokeWidth={3} />
   if (status === 'missed') return <X aria-hidden className="size-3.5" strokeWidth={3} />
-  if (status === 'rest') return <Minus aria-hidden className="size-3.5" />
   return null
 }
 

@@ -1,5 +1,6 @@
 // Libreta de hábitos: una fila por hábito y una casilla por día, con vistas de 3 días, 7 días o el mes.
 import { useLiveQuery } from 'dexie-react-hooks'
+import { toast } from 'sonner'
 import { Check, ChevronLeft, ChevronRight, Flame, ListChecks, NotebookPen, Plus, Route, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
@@ -78,6 +79,9 @@ function periodLabel(view: View, [first, last]: [GameDay, GameDay]): string {
   return `${start} – ${dayNumber(last)} ${MONTHS[monthIndex(last)]}`
 }
 
+/** El aviso de «cuenta para la racha, sin XP» se muestra una sola vez por sesión. */
+let lateNoticeShown = false
+
 export function NotebookTab(props: {
   today: GameDay
   onManage: () => void
@@ -129,9 +133,18 @@ export function NotebookTab(props: {
   async function toggle(habit: NotebookHabit, cell: NotebookCell) {
     if (!cell.scheduled || cell.access === 'none') return
     // Un «no hecho» automático no está guardado: tocarlo lo marca como hecho.
-    const xp = await setHabitState(db, habit.id, cell.day, nextHabitState(cell.auto ? null : cell.state))
+    const next = nextHabitState(cell.auto ? null : cell.state)
+    const xp = await setHabitState(db, habit.id, cell.day, next)
     haptic('tap')
     if (xp && xp > 0) props.onOutcome({ ok: true, xp }, { kind: 'habit', id: habit.id }, false)
+    // Un día anterior a ayer: se explica una vez por sesión que cuenta para la racha, pero ya no da XP.
+    if (cell.access === 'log' && (next === 'done' || next === 'half') && !lateNoticeShown) {
+      lateNoticeShown = true
+      toast('Registrado', {
+        description: 'Cuenta para tu racha, pero ya no da XP: solo hoy y ayer dan XP.',
+        duration: 4000,
+      })
+    }
   }
 
   const habits = grid?.habits ?? []

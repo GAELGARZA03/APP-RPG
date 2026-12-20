@@ -1,6 +1,6 @@
 // Tipos, constantes y piezas internas que comparten todas las áreas del juego.
 import { type GameDay, addDays, weekdayOf } from '../../game/gameDay'
-import { type DayOutcome, type Difficulty, isScheduledWeekday, nextStreak } from '../../game/rules'
+import { type DayOutcome, type Difficulty, isScheduledWeekday, nextBonusDays, nextStreak } from '../../game/rules'
 import type { Habit, Evidence, GameDatabase, Player, SideQuest, Skill, TaskDetail } from '../db'
 
 export type TaskInput = { title: string; difficulty: Difficulty } & TaskDetail
@@ -55,7 +55,7 @@ export function isScheduledOn(habit: Habit, day: GameDay): boolean {
 
 /**
  * Racha general: un día cuenta si se ganó XP con algo (una misión de campaña o del día, o un hábito
- * hecho o a medias). Un día sin nada la reduce a la mitad.
+ * hecho o a medias, aunque se marque después). Un día sin nada la reinicia; el bono solo baja a la mitad.
  */
 export function outcomeOf(completedTaskIds: Set<string> | undefined): DayOutcome {
   return completedTaskIds && completedTaskIds.size > 0 ? 'fulfilled' : 'failed'
@@ -75,52 +75,46 @@ export function allSteps(count: number): number[] {
 }
 
 /**
- * Calcula la racha con todos los días ya cerrados, sin escribir nada.
- * La racha guardada solo se actualiza cuando hay un cambio (ver `settleClosedDays`).
+ * Racha y bono con todo el historial, sin escribir nada. Un día cuenta si ganaste XP o si tiene un hábito hecho o
+ * a medias, aunque lo hayas marcado días después (solo como registro, sin XP): así corregir un día viejo también
+ * arregla la racha general.
+ *
+ * Solo hay consultas directas a la base y un cálculo sin `await`: dentro de una transacción de IndexedDB, encadenar
+ * funciones asíncronas propias puede cerrarla antes de tiempo en el teléfono (PrematureCommitError).
  */
 export async function projectPlayer(db: GameDatabase, today: GameDay): Promise<Player> {
-  const yesterday = addDays(today, -1)
-  // Sin racha guardada todavía, se cuenta desde el primer día con XP (sea hábito, misión o misión del día).
-  const firstEvent = (await db.xpEvents.orderBy('day').first())?.day
-  const player = (await db.player.get('player')) ?? {
-    id: 'player',
-    streak: 0,
-    lastSettledDay: firstEvent && firstEvent <= yesterday ? addDays(firstEvent, -1) : yesterday,
-    streakBeforeLast: 0,
-  }
-  if (player.lastSettledDay >= yesterday) return player
-
-  const events = await db.xpEvents.where('day').between(addDays(player.lastSettledDay, 1), today).toArray()
-
-  const completedByDay = new Map<GameDay, Set<string>>()
-  for (const event of events) {
-    const completed = completedByDay.get(event.day) ?? new Set<string>()
-    completed.add(event.taskId)
-    completedByDay.set(event.day, completed)
-  }
-
-  let { streak, lastSettledDay: day } = player
-  let streakBeforeLast = streak
-  while (day < yesterday) {
-    day = addDays(day, 1)
-    streakBeforeLast = streak
-    streak = nextStreak(streak, outcomeOf(completedByDay.get(day)))
-  }
-
-  return { ...player, streak, lastSettledDay: yesterday, streakBeforeLast }
+  const events = await db.xpEvents.toArray()
+  const logs = await db.habitLogs.toArray()
+  const active = new Set<GameDay>(events.map((event) => event.day))
+  for (const log of logs) if (log.state === 'done' || log.state === 'half') active.add(log.day)
+  return replayPlayer(active, addDays(today, -1))
 }
 
-/**
- * Después de corregir ayer (un hábito marcado o desmarcado tarde), recalcula la racha de ese día.
- * Solo es posible si se conoce la racha con la que empezó ayer.
- */
+/** Recorre del primer día con avance hasta `lastDay`: la racha se reinicia en un día sin nada y el bono baja a la mitad. */
+export function replayPlayer(active: Set<GameDay>, lastDay: GameDay): Player {
+  let streak = 0
+  let bonusDays = 0
+  let streakBeforeLast = 0
+  let bonusBeforeLast = 0
+  const first = [...active].sort()[0]
+  if (first) {
+    for (let day = first; day <= lastDay; day = addDays(day, 1)) {
+      streakBeforeLast = streak
+      bonusBeforeLast = bonusDays
+      const outcome: DayOutcome = active.has(day) ? 'fulfilled' : 'failed'
+      streak = nextStreak(streak, outcome)
+      bonusDays = nextBonusDays(bonusDays, outcome)
+    }
+  }
+  return { id: 'player', streak, bonusDays, lastSettledDay: lastDay, streakBeforeLast, bonusBeforeLast }
+}
+
+/** Días de bono con los que se calcula el XP. */
+export const bonusDaysOf = (player: Player) => player.bonusDays ?? player.streak
+
+/** Después de corregir un día anterior (un hábito marcado o desmarcado tarde), vuelve a guardar racha y bono. */
 export async function resettleYesterday(db: GameDatabase, today: GameDay): Promise<void> {
-  const player = await db.player.get('player')
-  const yesterday = addDays(today, -1)
-  if (!player || player.lastSettledDay !== yesterday || player.streakBeforeLast === undefined) return
-  const events = await db.xpEvents.where('day').equals(yesterday).toArray()
-  const streak = nextStreak(player.streakBeforeLast, outcomeOf(new Set(events.map((event) => event.taskId))))
-  if (streak !== player.streak) await db.player.put({ ...player, streak })
+  await db.player.put(await projectPlayer(db, today))
 }
 
 export async function settleClosedDays(db: GameDatabase, today: GameDay): Promise<Player> {

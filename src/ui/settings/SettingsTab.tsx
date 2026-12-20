@@ -39,8 +39,8 @@ const DIFFICULTIES: Difficulty[] = [1, 2, 3, 4, 5]
 
 const RULES = [
   'Un día suma a tu racha si completas una misión o haces un hábito, aunque sea a medias.',
-  'Cada día de racha da +5% de XP en hábitos y misiones del día, hasta +50%.',
-  'Un día sin nada reduce la racha a la mitad.',
+  'La racha cuenta días seguidos: un día sin nada la reinicia.',
+  'Bono de XP en hábitos y misiones del día: cada día con avance suma +5%, hasta +50%. Cada día sin nada lo parte a la mitad: 50% → 25% → 10% → 5% → 0%.',
   'Un hábito hecho da su XP completo; a medias, la mitad. Hoy y ayer dan XP; los días anteriores se corrigen en la libreta solo como registro.',
   'Cada hábito tiene su racha: días seguidos que le tocaban, hechos o a medias. Los días que no le tocan no la rompen.',
   'El día cierra a las 4:00 a. m.',

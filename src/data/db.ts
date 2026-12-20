@@ -332,10 +332,17 @@ export interface WeeklyReview {
 /** La racha guardada cubre hasta `lastSettledDay`; el día en curso aún no cuenta. */
 export interface Player {
   id: 'player'
+  /** Días seguidos con algún avance (un día sin nada la reinicia). */
   streak: number
+  /**
+   * Días de bono: de aquí sale el +5 % por día. Un día sin nada solo los baja a la mitad. Sin valor (versiones
+   * anteriores a la 1.8.3, cuando la racha misma bajaba a la mitad), se calcula al abrir la app.
+   */
+  bonusDays?: number
   lastSettledDay: GameDay
-  /** Racha al empezar `lastSettledDay`, para poder recalcular ese día si se corrige un hábito de ayer. */
+  /** Racha y bono al empezar `lastSettledDay`, para poder recalcular ese día si se corrige un hábito de ayer. */
   streakBeforeLast?: number
+  bonusBeforeLast?: number
 }
 
 /** Horas en formato HH:MM (24 h). */

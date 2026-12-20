@@ -202,7 +202,14 @@ const dataSchema = z.object({
     }),
   ),
   player: z
-    .array(z.object({ id: z.literal('player'), streak: z.number().int().nonnegative(), lastSettledDay: day }))
+    .array(
+      z.object({
+        id: z.literal('player'),
+        streak: z.number().int().nonnegative(),
+        bonusDays: z.number().int().nonnegative().optional(),
+        lastSettledDay: day,
+      }),
+    )
     .max(1),
   // Las tres tablas nuevas no existen en los respaldos de la versión 1.
   skills: z

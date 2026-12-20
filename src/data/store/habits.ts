@@ -3,6 +3,7 @@ import { addDays, gameDayOf, weekdayOf, type GameDay } from '../../game/gameDay'
 import { HABIT_XP_WINDOW_DAYS, habitXp } from '../../game/rules'
 import type { GameDatabase, Habit, HabitFrequency, HabitLog, HabitState } from '../db'
 import {
+  bonusDaysOf,
   allSteps,
   gameTables,
   isActiveOn,
@@ -107,7 +108,7 @@ export async function getTodayHabits(db: GameDatabase, today: GameDay) {
           habit.frequency.kind === 'timesPerWeek'
             ? { done: weekCount(byDay, today), times: habit.frequency.times }
             : null,
-        xp: habitXp(habit.difficulty, player.streak),
+        xp: habitXp(habit.difficulty, bonusDaysOf(player)),
         // Los objetivos marcados otro día de juego ya no cuentan.
         stepsDoneToday: habit.stepsDone?.day === today ? habit.stepsDone.done.length : 0,
       }
@@ -206,11 +207,15 @@ export async function setHabitState(
       const at = state !== 'missed' && day === today ? (previousLog?.at ?? now.getTime()) : undefined
       await db.habitLogs.put({ id: logId(habitId, day), habitId, day, state, ...(at ? { at } : {}) })
     }
-    if (access === 'log') return 0
+    // Un día viejo no da XP, pero sí cuenta para la racha general: se recalcula con todo el historial.
+    if (access === 'log') {
+      await resettleYesterday(db, today)
+      return 0
+    }
 
     const player = await settleClosedDays(db, today)
-    // El bono es el de la racha con la que empezó ese día.
-    const streak = day === today ? player.streak : (player.streakBeforeLast ?? player.streak)
+    // El bono es el de los días de bono con los que empezó ese día.
+    const streak = day === today ? bonusDaysOf(player) : (player.bonusBeforeLast ?? bonusDaysOf(player))
     const previous = await db.xpEvents.get({ taskId: habitId, day })
     if (previous) await db.xpEvents.delete(previous.id)
     const stepCount = habit.steps?.length ?? 0

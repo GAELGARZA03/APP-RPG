@@ -14,6 +14,7 @@ import {
   deleteSideQuest,
   getCampaignProgress,
   getHud,
+  setHabitState,
   getMissions,
   getTaskDetail,
   getTodayHabits,
@@ -131,18 +132,23 @@ describe('Rachas', () => {
     expect((await hudOn(1)).streak).toBe(1)
   })
 
-  it('reduce la racha a la mitad al fallar un día', async () => {
+  it('un día sin nada reinicia la racha, pero el bono solo baja a la mitad', async () => {
     const habit = await createHabit(db, { title: 'Hábito', difficulty: 1 }, day(0))
     await completeDays(habit.id, 0, 8)
+    expect(await hudOn(9)).toMatchObject({ streak: 9, streakBonusPercent: 45 })
 
-    expect((await hudOn(10)).streak).toBe(4)
+    // Falla el día 9: la racha vuelve a cero y los 9 días de bono pasan a 4 (+20 %).
+    expect(await hudOn(10)).toMatchObject({ streak: 0, streakBonusPercent: 20 })
+    // Vuelve a avanzar el día 10: racha de 1 y el bono sigue desde 4.
+    await completeHabit(db, habit.id, day(10))
+    expect(await hudOn(11)).toMatchObject({ streak: 1, streakBonusPercent: 25 })
   })
 
-  it('reduce la racha a la mitad por cada día fallado', async () => {
+  it('el bono baja a la mitad por cada día fallado', async () => {
     const habit = await createHabit(db, { title: 'Hábito', difficulty: 1 }, day(0))
     await completeDays(habit.id, 0, 8)
 
-    expect((await hudOn(12)).streak).toBe(1)
+    expect(await hudOn(12)).toMatchObject({ streak: 0, streakBonusPercent: 5 })
   })
 
   it('una misión completada también cuenta para la racha', async () => {
@@ -190,12 +196,41 @@ describe('Rachas', () => {
     expect(events.slice(9).map((event) => event.xp)).toEqual([29, 30, 30])
   })
 
+  it('se calcula con todo el historial y cuenta los días marcados después (sin XP)', async () => {
+    // Del día 0 al 9 avanzó, el 10 no y el 11 y 12 sí. La racha guardada con la regla de antes (6) se ignora.
+    const habit = await createHabit(db, { title: 'Hábito', difficulty: 1 }, day(0))
+    await completeDays(habit.id, 0, 9)
+    await completeDays(habit.id, 11, 12)
+    await db.player.put({ id: 'player', streak: 6, lastSettledDay: gameDayOf(day(12)), streakBeforeLast: 5 })
+
+    // Día 13: racha de 2 (11 y 12); bono: 10 días, a la mitad (5) por el día 10 y +2 = 7 días (+35 %).
+    expect(await hudOn(13)).toMatchObject({ streak: 2, streakBonusPercent: 35 })
+
+    // Marcar después el día 10 (como registro, sin XP) arregla la racha general: 13 días seguidos.
+    expect(await setHabitState(db, habit.id, gameDayOf(day(10)), 'done', day(13))).toBe(0)
+    expect(await hudOn(13)).toMatchObject({ streak: 13, streakBonusPercent: 50 })
+    expect(await db.player.get('player')).toMatchObject({ streak: 13 })
+  })
+
+  it('la semana marca igual que la racha: lo marcado después sale como «late» (cuenta, sin XP)', async () => {
+    const habit = await createHabit(db, { title: 'Hábito', difficulty: 1 }, day(0))
+    await completeDays(habit.id, 6, 6)
+    // Desde el día 6 marca tarde los días 2 y 3 (más de 2 días atrás: solo registro).
+    await setHabitState(db, habit.id, gameDayOf(day(2)), 'done', day(6))
+    await setHabitState(db, habit.id, gameDayOf(day(3)), 'done', day(6))
+    const week = await getWeek(db, gameDayOf(day(6)))
+    const byDay = new Map(week.map((item) => [item.day, item.status]))
+    expect(byDay.get(gameDayOf(day(2)))).toBe('late')
+    expect(byDay.get(gameDayOf(day(4)))).toBe('missed')
+    expect(byDay.get(gameDayOf(day(6)))).toBe('today-done')
+  })
+
   it('lee la racha correcta aunque nadie haya abierto la app en días', async () => {
     const habit = await createHabit(db, { title: 'Hábito', difficulty: 1 }, day(0))
     await completeDays(habit.id, 0, 3)
 
     const saved = await db.player.get('player')
-    expect(await hudOn(5)).toMatchObject({ streak: 2 })
+    expect(await hudOn(5)).toMatchObject({ streak: 0, streakBonusPercent: 10 })
     // Leer no escribe: la racha guardada no cambia hasta la siguiente acción.
     expect(await db.player.get('player')).toEqual(saved)
   })
