@@ -44,6 +44,7 @@
 
 ## Futuro
 
+- **Modo Campaña y Mundo Libre (estilo GTA 6), para el lanzamiento al público:** al abrir la app por primera vez, una entrevista sobre tus metas de vida y la opción de jugar por capítulos que se van desbloqueando, en libre como hoy, o con ambos a la vez. Idea completa en [docs/futuro-modo-campana-y-mundo-libre.md](docs/futuro-modo-campana-y-mundo-libre.md).
 - **Aspecto más premium:** pulir detalles, animaciones e ilustraciones propias.
 - **Social, estilo consola:**
   - Agregar amigos y ver su actividad ("Gael completó la campaña X", "subió al nivel 5").
