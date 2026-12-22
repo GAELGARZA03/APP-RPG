@@ -24,6 +24,13 @@ android {
             applicationIdSuffix ".pruebas"
             matchingFallbacks = ['debug']
         }
+        // Maqueta de la app de lanzamiento: otra app aparte, con su propio nombre, icono y datos.
+        // Su contenido sale de src/launch (se compila con `vite build --mode lanzamiento`).
+        lanzamiento {
+            initWith debug
+            applicationIdSuffix ".lanzamiento"
+            matchingFallbacks = ['debug']
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
