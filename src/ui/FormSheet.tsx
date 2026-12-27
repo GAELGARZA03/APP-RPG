@@ -5,7 +5,7 @@ import { gameDayOf, type GameDay } from '../game/gameDay'
 import { baseXp, type Difficulty } from '../game/rules'
 import { Button } from './kit/Button'
 import { cn } from './kit/cn'
-import { Field, Input, Textarea } from './kit/controls'
+import { Field, Input, SettingRow, Switch, Textarea } from './kit/controls'
 import { DateField } from './kit/DateField'
 import { TimeField } from './kit/TimeField'
 import { Sheet, SheetTitle } from './Sheet'
@@ -34,6 +34,8 @@ export interface FormValues {
   celebration?: string
   /** Solo en misiones: fecha límite, o `null` sin fecha. */
   due?: QuestDue | null
+  /** Pedir foto o video. En una misión solo viene si se cambió: así las demás siguen a su campaña. */
+  askEvidence?: boolean
 }
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -63,6 +65,8 @@ export interface FormSheetProps {
   habit?: { emoji?: string; frequency?: HabitFrequency; reminder?: string; anchor?: string; celebration?: string }
   /** Pide fecha límite (misiones sueltas y de campaña). */
   quest?: { due?: QuestDue }
+  /** Muestra el interruptor «Pedir foto o video», con su valor actual (misiones y campañas). */
+  evidence?: { value: boolean; hint: string }
   onSubmit: (values: FormValues) => Promise<void>
   onClose: () => void
 }
@@ -86,6 +90,7 @@ export function FormSheet(props: FormSheetProps) {
   const [celebration, setCelebration] = useState(props.habit?.celebration ?? '')
   const [dueDay, setDueDay] = useState<GameDay | null>(props.quest?.due?.day ?? null)
   const [dueTime, setDueTime] = useState(props.quest?.due?.time ?? '')
+  const [askEvidence, setAskEvidence] = useState(props.evidence?.value ?? false)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -132,6 +137,7 @@ export function FormSheet(props: FormSheetProps) {
           steps,
           ...habitFields,
           ...questFields,
+          ...(props.evidence && askEvidence !== props.evidence.value ? { askEvidence } : {}),
         }),
       )
     }
@@ -354,6 +360,12 @@ export function FormSheet(props: FormSheetProps) {
               Aparece en Hoy cuando falten 2 días o menos, ordenada por urgencia y dificultad, y te avisa.
             </p>
           </fieldset>
+        )}
+
+        {props.evidence && (
+          <SettingRow label="Pedir foto o video" description={props.evidence.hint}>
+            <Switch checked={askEvidence} onChange={setAskEvidence} label="Pedir foto o video" />
+          </SettingRow>
         )}
 
         {danger && (

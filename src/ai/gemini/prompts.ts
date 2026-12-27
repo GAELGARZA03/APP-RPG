@@ -17,6 +17,7 @@ const FULL_MISSION_RULES = `${MISSION_RULES}
   - De 3 a 10 para las misiones de PRÁCTICA de una técnica, donde una sola vez no basta para dominarla. Ahí los steps son lo que se hace EN CADA sesión ("Haz el corte fantasma 10 veces sin mirar las manos") y la description dice cómo saber que ya lo dominas al terminar todas. Más sesiones cuanto más difícil o física sea la técnica.
   - En cada acto, la mayoría de las misiones de habilidad deben ser de práctica con varias sesiones: así el jugador practica de verdad varios días (práctica deliberada y espaciada), no una sola tarde. Con sesiones, un acto de 3 o 4 misiones ya puede durar dos semanas.
   - La misión jefe siempre es de 1 sesión.
+- proof: true si el jugador puede demostrar que la hizo con una foto, una captura de pantalla o un video corto (algo hecho, escrito, armado, configurado o practicado). false si no se puede o no conviene: algo puramente mental (reflexionar, decidir) o algo que obligaría a mostrar a otras personas, datos privados o algo íntimo.
 - estimate: tiempo realista de CADA sesión, corto ("15 min", "20 min por sesión").
 - why: una frase sobre por qué esta misión importa para la meta.
 - tip: un consejo práctico y específico, no una frase motivacional.

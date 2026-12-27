@@ -15,6 +15,8 @@
 - **App de pruebas y escenarios:** «RPG Pruebas» se instala junto a la app personal, usa solo el modelo rápido (modo ahorro) y carga escenarios con `npm run escenario <nombre>`. Ver [docs/pruebas-en-telefono.md](docs/pruebas-en-telefono.md).
 - **Estado y cuota de modelos:** tarjeta en Ajustes con las llamadas restantes por modelo, ajuste manual y verificación bajo demanda.
 - **Llamadas a la IA más resistentes:** reintentos automáticos ante saturación o límite de frecuencia, modelo de respaldo y mensajes claros en cada etapa.
+- **Evidencia obligatoria (opcional):** al crear una campaña, la app pregunta si quieres que sus misiones pidan una foto o un video para completarse. La IA deja fuera las que no se pueden demostrar, y se puede cambiar en cada misión o en toda la campaña al editarla.
+- **Fotos HEIC (iPhone):** se convierten dentro del teléfono con la librería `heic-to` (licencia LGPL-3.0; revisar sus condiciones antes de publicar la app en las tiendas).
 - **Restablecer progreso y limpieza:** opción en Ajustes para dejar el juego en cero; borrar una campaña se lleva sus misiones, evidencias, su rama del árbol y sus contratos; las campañas terminadas se agrupan en «Completadas». Datos de prueba por USB con escenarios.
 
 ## Siguiente
@@ -37,6 +39,7 @@
 
 ## Ideas
 
+- **Revisar la evidencia con IA:** en las misiones que piden foto o video, comprobar que lo que subiste tenga sentido con la misión antes de darla por completada. Por decidir: qué pasa si la IA se equivoca, y que las fotos se enviarían a Google.
 - **Coach de evidencias con IA:** Gemini mira la foto de tu evidencia y te da retroalimentación, como un profesor. Su utilidad depende de la habilidad, así que hay que pensar bien en cuáles aplica.
 - **Pruebas de dominio:** para subir una habilidad a "Experto", una prueba (cuestionario o reto con evidencia).
 - **Integraciones:** Health Connect para completar solas las misiones de ejercicio, y Google Calendar para agendar misiones.

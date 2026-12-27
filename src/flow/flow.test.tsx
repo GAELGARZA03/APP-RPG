@@ -253,6 +253,32 @@ describe('Generar una campaña', () => {
     expect(calls(isAct)).toHaveLength(1)
   }, 30_000)
 
+  it('al crear la campaña pregunta si pedir foto o video; con la opción prendida, la misión espera la evidencia', async () => {
+    render(<App />)
+    await startGenerator()
+    await user.click(await screen.findByRole('button', { name: 'Nada, empiezo de cero' }))
+    await user.click(screen.getByRole('button', { name: /Diseñar campaña/ }))
+    await screen.findByDisplayValue('Del silencio al escenario')
+
+    // Apagado de inicio; al prenderlo, cada misión trae su propio interruptor.
+    const ask = screen.getByRole('switch', { name: /Pedir foto o video para completar/ })
+    expect(ask.getAttribute('aria-checked')).toBe('false')
+    expect(screen.queryByRole('switch', { name: /Pedir foto o video en/ })).toBeNull()
+    await user.click(ask)
+    await user.click(screen.getByRole('switch', { name: 'Pedir foto o video en Domina Mi menor y La menor' }))
+    await user.click(screen.getByRole('button', { name: 'Crear campaña' }))
+
+    await screen.findByRole('dialog', { name: 'Del silencio al escenario' })
+    const [campaign] = (await getMissions(db)).campaigns
+    expect(campaign.askEvidence).toBe(true)
+    expect(campaign.sideQuests.map((quest) => quest.evidenceRule)).toEqual(['media', null, 'media', 'media'])
+
+    await completeFromMap(/Misión: Afina tu guitarra/, 20)
+    expect(await screen.findByText('Esta misión pide evidencia')).toBeTruthy()
+    expect(screen.getByText('Para completar la misión, agrega al menos una foto o un video.')).toBeTruthy()
+    expect((await getHud(db, today())).totalXp).toBe(0)
+  }, 30_000)
+
   it('si el modelo principal está saturado, reintenta y responde el modelo de respaldo sin que el jugador haga nada', async () => {
     gemini({ design: (sent) => (isInteraction(sent) ? BUSY : undefined) })
     render(<App />)

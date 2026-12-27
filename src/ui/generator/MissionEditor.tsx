@@ -1,7 +1,7 @@
 // Editor de una misión de la vista previa.
 import { type Difficulty, baseXp, questXp } from '../../game/rules'
 import { cn } from '../kit/cn'
-import { DifficultyPips } from '../kit/controls'
+import { DifficultyPips, SettingRow, Switch } from '../kit/controls'
 import { ChevronDown, Clock, Network, Skull } from 'lucide-react'
 import { useState } from 'react'
 import type { DraftItem } from './draft'
@@ -13,6 +13,8 @@ export function MissionEditor(props: {
   item: DraftItem
   boss?: boolean
   optional?: boolean
+  /** La campaña pide foto o video: aquí se puede apagar en esta misión. */
+  askEvidence?: boolean
   onChange: (changes: Partial<DraftItem>) => void
 }) {
   const { item, boss, optional = true, onChange } = props
@@ -63,6 +65,18 @@ export function MissionEditor(props: {
           </span>
         </button>
       </div>
+
+      {props.askEvidence && item.include && (
+        <div className="px-1 pt-1">
+          <SettingRow label="Pedir foto o video">
+            <Switch
+              checked={item.proof !== false}
+              onChange={(proof) => onChange({ proof })}
+              label={`Pedir foto o video en ${item.title}`}
+            />
+          </SettingRow>
+        </div>
+      )}
 
       <button
         type="button"

@@ -94,8 +94,7 @@ export function HabitDetailScreen(props: {
 
   return (
     <Screen
-      title={habit ? `${habit.emoji ? `${habit.emoji} ` : ''}${habit.title}` : 'Hábito'}
-      eyebrow="Hábito"
+      title="Hábito"
       onClose={props.onClose}
       action={
         habit && (
@@ -106,7 +105,21 @@ export function HabitDetailScreen(props: {
       }
     >
       {stats && habit && (
-        <div className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-10">
+        <div className="mx-auto flex max-w-md flex-col gap-5 px-4 pt-1 pb-10">
+          {/* El nombre va en su propia fila, a todo el ancho, para que se lea completo aunque sea largo. */}
+          <div className="flex items-center gap-3.5">
+            {habit.emoji && (
+              <span
+                aria-hidden
+                className={cn(cardSurface, 'grid size-14 shrink-0 place-items-center rounded-2xl text-3xl')}
+              >
+                {habit.emoji}
+              </span>
+            )}
+            <h2 className="min-w-0 flex-1 font-display text-2xl leading-tight font-semibold text-pretty wrap-anywhere">
+              {habit.title}
+            </h2>
+          </div>
           {(habit.anchor || habit.celebration) && (
             <div className="flex flex-col gap-1 rounded-2xl border border-white/[0.06] bg-void/40 p-3 text-sm">
               {habit.anchor && (

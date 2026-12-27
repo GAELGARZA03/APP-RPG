@@ -17,7 +17,7 @@ export async function readMediaFile(file: File): Promise<NewMedia> {
   try {
     return { photo: await imageFileToEvidence(file) }
   } catch {
-    throw new MediaError('No se pudo usar una de las imágenes.')
+    throw new MediaError('No se pudo abrir una de las imágenes. Sirven JPG, PNG, WebP, AVIF, GIF y HEIC (iPhone).')
   }
 }
 

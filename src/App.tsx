@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Bell,
   BellRing,
+  Camera,
   ChevronRight,
   Gift,
   Lock,
@@ -38,7 +39,7 @@ import {
   countUnread,
   getNotificationPlan,
   syncInbox,
-  renameCampaign,
+  updateCampaign,
   updateHabit,
   getTaskDetail,
   updateSideQuest,
@@ -103,8 +104,8 @@ type Sheet =
   | { kind: 'editHabit'; habit: Habit }
   | { kind: 'newCampaign' }
   | { kind: 'editCampaign'; campaign: Campaign }
-  | { kind: 'newQuest'; campaignId: string | null }
-  | { kind: 'editQuest'; quest: SideQuest }
+  | { kind: 'newQuest'; campaignId: string | null; askEvidence?: boolean }
+  | { kind: 'editQuest'; quest: SideQuest; askEvidence: boolean }
   | { kind: 'generate' }
   | { kind: 'settings'; section: SettingsSection }
   | { kind: 'profile' }
@@ -125,6 +126,10 @@ type FullScreen =
   | { kind: 'inbox' }
 
 type FormSheetKind = Exclude<Sheet, { kind: 'generate' | 'settings' | 'profile' | 'review' | 'habits' | 'streak' }>
+
+const CAMPAIGN_EVIDENCE_HINT =
+  'Sus misiones no se completan hasta que subas una foto o un video. Puedes apagarlo en cada misión al editarla.'
+const QUEST_EVIDENCE_HINT = 'No se completa hasta que subas una foto o un video.'
 
 function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
   switch (sheet.kind) {
@@ -164,14 +169,17 @@ function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
       return {
         heading: 'Nueva campaña',
         submitLabel: 'Crear',
-        onSubmit: async ({ title }) => void (await createCampaign(db, title)),
+        evidence: { value: false, hint: CAMPAIGN_EVIDENCE_HINT },
+        onSubmit: async ({ title, askEvidence }) => void (await createCampaign(db, title, new Date(), askEvidence)),
       }
     case 'editCampaign':
       return {
         heading: 'Editar campaña',
         submitLabel: 'Guardar',
         initialTitle: sheet.campaign.title,
-        onSubmit: ({ title }) => renameCampaign(db, sheet.campaign.id, title),
+        evidence: { value: sheet.campaign.askEvidence ?? false, hint: CAMPAIGN_EVIDENCE_HINT },
+        onSubmit: ({ title, askEvidence }) =>
+          updateCampaign(db, sheet.campaign.id, { title, ...(askEvidence !== undefined ? { askEvidence } : {}) }),
         danger: {
           label: 'Borrar campaña',
           confirmLabel: 'Toca otra vez: se borran sus misiones, evidencias y su rama del árbol (conservas el XP)',
@@ -185,6 +193,7 @@ function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
         initialDifficulty: 2,
         withDetails: true,
         quest: {},
+        evidence: { value: sheet.askEvidence ?? false, hint: QUEST_EVIDENCE_HINT },
         onSubmit: async (values) =>
           void (await createSideQuest(db, {
             ...values,
@@ -201,6 +210,7 @@ function sheetProps(sheet: FormSheetKind): Omit<FormSheetProps, 'onClose'> {
         initialDescription: sheet.quest.description,
         initialSteps: sheet.quest.steps,
         quest: { due: sheet.quest.due },
+        evidence: { value: sheet.askEvidence, hint: QUEST_EVIDENCE_HINT },
         onSubmit: (values) => updateSideQuest(db, sheet.quest.id, values),
         danger: {
           label: 'Borrar Side Quest',
@@ -281,9 +291,13 @@ export function App() {
   /** Respuesta a completar, saltar o marcar un objetivo: aviso, sonido, vibración y celebración de acto. */
   function handleOutcome(outcome: Outcome, ref: TaskRef, fromDetail: boolean) {
     if (outcome.blocked === 'evidence') {
-      toast('El jefe pide evidencia', {
-        description: 'Agrega una foto o una nota para derrotarlo.',
-        icon: <Skull aria-hidden className="size-5 text-ember" />,
+      toast(outcome.boss ? 'El jefe pide evidencia' : 'Esta misión pide evidencia', {
+        description: `Agrega una foto o ${outcome.media ? 'un video' : 'una nota'} para ${outcome.boss ? 'derrotarlo' : 'completarla'}.`,
+        icon: outcome.boss ? (
+          <Skull aria-hidden className="size-5 text-ember" />
+        ) : (
+          <Camera aria-hidden className="size-5 text-ember" />
+        ),
         // Es una advertencia: borde del color de aviso, no el verde de las recompensas.
         className: 'border-ember/60!',
         duration: 3500,
@@ -647,7 +661,7 @@ export function App() {
             onClose={closeScreen}
             onOpen={(ref) => void openDetail(ref)}
             onEdit={(campaign) => setSheet({ kind: 'editCampaign', campaign })}
-            onAddQuest={(campaignId) => setSheet({ kind: 'newQuest', campaignId })}
+            onAddQuest={(campaignId, askEvidence) => setSheet({ kind: 'newQuest', campaignId, askEvidence })}
           />
         )}
         {screen?.kind === 'tree' && <SkillTreeScreen onClose={closeScreen} />}
@@ -741,7 +755,9 @@ export function App() {
           onOutcome={handleOutcome}
           onEdit={(view) => {
             if (view.kind === 'habit') setSheet({ kind: 'editHabit', habit: view.task })
-            else if (view.kind === 'sideQuest') setSheet({ kind: 'editQuest', quest: view.task })
+            else if (view.kind === 'sideQuest') {
+              setSheet({ kind: 'editQuest', quest: view.task, askEvidence: view.evidenceRule === 'media' })
+            }
           }}
         />
       )}

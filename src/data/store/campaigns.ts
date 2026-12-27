@@ -14,7 +14,16 @@ import type { Act, Campaign, CampaignAnalysis, GameDatabase, SideQuest } from '.
 import { createHabit } from './habits'
 import { getHud } from './hud'
 import { addQuest, createSideQuest } from './quests'
-import { type TaskInput, allTables, byCreation, isActiveOn, pathOf, skillMap } from './shared'
+import {
+  type EvidenceRule,
+  type TaskInput,
+  allTables,
+  byCreation,
+  evidenceRule,
+  isActiveOn,
+  pathOf,
+  skillMap,
+} from './shared'
 import { pruneSkills, skillResolver } from './skills'
 import { campaignHours } from './workload'
 
@@ -22,6 +31,7 @@ export interface QuestView extends SideQuest {
   xp: number
   /** Motivo por el que está bloqueada, o `null`. */
   lock: string | null
+  evidenceRule: EvidenceRule
 }
 
 export interface ActView extends Act {
@@ -45,7 +55,12 @@ export function buildCampaignView(campaign: Campaign, campaignQuests: SideQuest[
     state: state.states[index],
     quests: orderQuests(state.questsByAct[index] as SideQuest[]).map((quest) => {
       const lock = state.locks.get(quest.id)
-      return { ...quest, xp: questXp(quest), lock: lock ? lockMessage(lock) : null }
+      return {
+        ...quest,
+        xp: questXp(quest),
+        lock: lock ? lockMessage(lock) : null,
+        evidenceRule: evidenceRule(quest, campaign),
+      }
     }),
   }))
 
@@ -112,19 +127,29 @@ export async function getCampaignProgress(db: GameDatabase, campaignId: string):
   return campaignProgressPercent(sideQuests)
 }
 
-export async function createCampaign(db: GameDatabase, title: string, now = new Date()): Promise<Campaign> {
+export async function createCampaign(
+  db: GameDatabase,
+  title: string,
+  now = new Date(),
+  askEvidence = false,
+): Promise<Campaign> {
   const campaign: Campaign = {
     id: crypto.randomUUID(),
     title,
     createdAt: now.getTime(),
     createdDay: gameDayOf(now),
+    ...(askEvidence ? { askEvidence } : {}),
   }
   await db.campaigns.add(campaign)
   return campaign
 }
 
-export async function renameCampaign(db: GameDatabase, id: string, title: string): Promise<void> {
-  await db.campaigns.update(id, { title })
+export async function updateCampaign(
+  db: GameDatabase,
+  id: string,
+  changes: Partial<Pick<Campaign, 'title' | 'askEvidence'>>,
+): Promise<void> {
+  await db.campaigns.update(id, changes)
 }
 
 /** Quita una rama del árbol con todas sus sub-ramas; lo que apuntaba a ellas deja de sumar a una habilidad. */
@@ -242,8 +267,8 @@ export async function acceptPlan(
   })
 }
 
-/** Misión propuesta por la IA: `skill` es el nombre de su sub-rama. */
-export type MissionInput = TaskInput & { skill?: string; sessions?: number }
+/** Misión propuesta por la IA: `skill` es el nombre de su sub-rama; `proof`, si se puede demostrar con foto o video. */
+export type MissionInput = TaskInput & { skill?: string; sessions?: number; proof?: boolean }
 
 export interface CampaignPlanInput {
   campaign: string
@@ -255,11 +280,19 @@ export interface CampaignPlanInput {
   missions: MissionInput[]
   boss: MissionInput | null
   habits: MissionInput[]
+  /** El jugador aceptó subir foto o video para completar sus misiones. */
+  askEvidence?: boolean
 }
 
 function questFields(mission: MissionInput, skillId: string | undefined) {
-  const { skill: _skill, sessions, ...fields } = mission
-  return { ...fields, ...(skillId ? { skillId } : {}), ...(sessions && sessions > 1 ? { sessions } : {}) }
+  const { skill: _skill, sessions, proof, ...fields } = mission
+  return {
+    ...fields,
+    ...(skillId ? { skillId } : {}),
+    ...(sessions && sessions > 1 ? { sessions } : {}),
+    // Las que no se pueden demostrar quedan fuera aunque la campaña pida evidencia; las demás siguen a la campaña.
+    ...(proof === false ? { askEvidence: false } : {}),
+  }
 }
 
 /**
@@ -298,6 +331,7 @@ export async function acceptCampaignPlan(
       ...(plan.analysis ? { analysis: plan.analysis } : {}),
       ...(plan.brief ? { brief: plan.brief } : {}),
       ...(branchId ? { skillId: branchId } : {}),
+      ...(plan.askEvidence ? { askEvidence: true } : {}),
     }
     await db.campaigns.add(campaign)
 
@@ -324,7 +358,7 @@ export async function acceptCampaignPlan(
       await createHabit(
         db,
         {
-          ...questFields({ ...habit, sessions: undefined }, await resolver.leaf(branchId, habit.skill)),
+          ...questFields({ ...habit, sessions: undefined, proof: undefined }, await resolver.leaf(branchId, habit.skill)),
           campaignId: campaign.id,
         },
         new Date(now.getTime() + index + 1),

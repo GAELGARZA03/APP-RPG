@@ -130,6 +130,8 @@ export interface Campaign {
   brief?: { idea: string; answers: Array<{ question: string; answer: string }> }
   /** Rama del árbol de habilidades de esta campaña. */
   skillId?: string
+  /** Sus misiones no se completan sin una foto o un video (salvo las que lo tengan apagado). */
+  askEvidence?: boolean
 }
 
 export interface SideQuest extends TaskDetail {
@@ -156,6 +158,8 @@ export interface SideQuest extends TaskDetail {
   stepsDay?: GameDay
   /** Fecha límite que pone el jugador (opcional), con hora si quiere. */
   due?: QuestDue
+  /** Pide (o no) una foto o un video para completarse. Sin valor, hace lo que diga su campaña. */
+  askEvidence?: boolean
 }
 
 export interface QuestDue {

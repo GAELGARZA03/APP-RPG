@@ -1,7 +1,7 @@
 // Tipos, constantes y piezas internas que comparten todas las áreas del juego.
 import { type GameDay, addDays, weekdayOf } from '../../game/gameDay'
 import { type DayOutcome, type Difficulty, isScheduledWeekday, nextBonusDays, nextStreak } from '../../game/rules'
-import type { Habit, Evidence, GameDatabase, Player, SideQuest, Skill, TaskDetail } from '../db'
+import type { Campaign, Habit, Evidence, GameDatabase, Player, SideQuest, Skill, TaskDetail } from '../db'
 
 export type TaskInput = { title: string; difficulty: Difficulty } & TaskDetail
 export type TaskChanges = Partial<TaskInput>
@@ -11,10 +11,12 @@ export interface Outcome {
   ok: boolean
   xp: number
   /**
-   * `locked`: la misión está bloqueada. `evidence`: la misión jefe pide una foto o una nota.
+   * `locked`: la misión está bloqueada. `evidence`: falta la evidencia que pide (ver `EvidenceRule`).
    * `session`: la sesión de práctica de hoy ya está hecha (una por día).
    */
   blocked?: 'locked' | 'evidence' | 'session'
+  /** Con `blocked: 'evidence'`: tiene que ser foto o video; una nota no basta. */
+  media?: boolean
   /** En una misión de práctica: sesiones hechas (con esta) y total. */
   session?: { done: number; total: number }
   boss?: boolean
@@ -168,6 +170,23 @@ export async function skillMap(db: GameDatabase): Promise<Map<string, Skill>> {
 
 export async function evidenceOf(db: GameDatabase, taskId: string): Promise<Evidence[]> {
   return (await db.evidence.where('taskId').equals(taskId).toArray()).sort(byCreation)
+}
+
+/** Qué evidencia hace falta para completar una misión: foto o video, cualquiera (también una nota) o ninguna. */
+export type EvidenceRule = 'media' | 'any' | null
+
+/** Manda lo que diga la misión; si no dice nada, lo que diga su campaña. El jefe siempre pide al menos una nota. */
+export function evidenceRule(
+  quest: Pick<SideQuest, 'askEvidence' | 'boss'>,
+  campaign: Pick<Campaign, 'askEvidence'> | null | undefined,
+): EvidenceRule {
+  if (quest.askEvidence ?? campaign?.askEvidence ?? false) return 'media'
+  return quest.boss ? 'any' : null
+}
+
+export function meetsEvidence(rule: EvidenceRule, evidence: ReadonlyArray<Evidence>): boolean {
+  if (rule === null) return true
+  return rule === 'any' ? evidence.length > 0 : evidence.some((item) => item.photo || item.video)
 }
 
 /** Sesiones de una misión: 1 es una misión de una sola vez. El jefe siempre es de una vez. */

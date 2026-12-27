@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
+  Camera,
   Castle,
   Check,
   Clock,
@@ -235,6 +236,9 @@ function ActPath(props: {
                 </span>
               )}
               <span className={cn('flex flex-wrap items-center gap-1.5', labelLeft && 'justify-end')}>
+                {quest.evidenceRule === 'media' && state !== 'done' && state !== 'skipped' && (
+                  <Camera role="img" aria-label="Pide foto o video" className="size-3.5 shrink-0 text-muted" />
+                )}
                 <Badge tone={state === 'locked' ? 'muted' : quest.boss ? 'ember' : 'signal'}>+{quest.xp} XP</Badge>
                 {(quest.sessions ?? 1) > 1 && !quest.boss && state !== 'locked' ? (
                   <Badge tone={(quest.sessionDays?.length ?? 0) > 0 ? 'info' : 'muted'}>
@@ -423,7 +427,7 @@ export function CampaignMap(props: {
   onClose: () => void
   onOpen: (ref: TaskRef) => void
   onEdit: (campaign: Campaign) => void
-  onAddQuest: (campaignId: string) => void
+  onAddQuest: (campaignId: string, askEvidence: boolean) => void
 }) {
   const { campaignId, onClose, onOpen, onEdit, onAddQuest } = props
   const campaign = useLiveQuery(() => getCampaign(db, campaignId), [campaignId])
@@ -460,6 +464,7 @@ export function CampaignMap(props: {
   }, [campaign])
 
   if (!campaign) return null
+  const addQuest = () => onAddQuest(campaign.id, campaign.askEvidence ?? false)
   const streak = streaks?.[campaign.id] ?? 0
   const done = campaign.currentAct === null && campaign.sideQuests.length > 0
   let offset = 0
@@ -519,7 +524,7 @@ export function CampaignMap(props: {
               <section key={act.id} aria-label={campaign.legacy ? 'Misiones' : `Fase ${act.number}: ${act.title}`}>
                 {!campaign.legacy && <ActHeader act={act} campaignDone={done} />}
                 {act.state === 'current' && act.status === 'planned' && (
-                  <GenerateAct campaignId={campaign.id} act={act} onAddQuest={() => onAddQuest(campaign.id)} />
+                  <GenerateAct campaignId={campaign.id} act={act} onAddQuest={addQuest} />
                 )}
                 <ActPath
                   act={act}
@@ -534,7 +539,7 @@ export function CampaignMap(props: {
                   <p className="py-6 text-center text-sm text-muted">Esta campaña aún no tiene misiones.</p>
                 )}
                 {(campaign.legacy || (act.state === 'current' && act.status === 'ready')) && (
-                  <Button variant="dashed" onClick={() => onAddQuest(campaign.id)} className="relative z-10 mb-3 w-full">
+                  <Button variant="dashed" onClick={addQuest} className="relative z-10 mb-3 w-full">
                     <Plus aria-hidden />
                     Agregar misión{campaign.legacy ? '' : ` a la Fase ${act.number}`}
                   </Button>

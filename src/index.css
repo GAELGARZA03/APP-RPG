@@ -134,6 +134,8 @@ body,
 
 body {
   margin: 0;
+  /* Las pestañas solo se desplazan hacia arriba y abajo, nunca de lado. */
+  overflow-x: clip;
   /* Brillo suave del color principal en la parte superior; cambia con cada tema. */
   background:
     radial-gradient(120% 55% at 50% -12%, color-mix(in srgb, var(--color-signal) 26%, transparent), transparent 62%)

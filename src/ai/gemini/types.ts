@@ -31,6 +31,8 @@ export interface MissionPlan extends TaskDetailPlan {
   principle?: string
   /** Sesiones de práctica en días distintos (1 = de una sola vez). */
   sessions?: number
+  /** Se puede demostrar con una foto o un video; se usa si el jugador pide evidencia en la campaña. */
+  proof?: boolean
 }
 
 export interface Question {

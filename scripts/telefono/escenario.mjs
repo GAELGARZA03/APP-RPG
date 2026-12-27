@@ -14,6 +14,8 @@ const ESCENARIOS = {
   demo: 'Algo de todo: campaña a medias, otra completada, hábitos con racha, misión del día, notas del diario, sueño y un recuerdo de hace un mes.',
   temas: 'La demo con nivel 14: todos los temas, títulos y sonidos desbloqueados (Perfil).',
   jefe: 'Solo falta el jefe de «El lector de medianoche»: pide foto o nota y da el doble de XP.',
+  evidencia:
+    'Campaña de nombre largo que pide foto o video en sus misiones (menos en una), y un hábito de nombre largo.',
   acto: 'Al Acto 1 de guitarra le queda una misión: complétala para ver la celebración y «Generar Acto 2».',
   arbol: 'Árbol de habilidades enorme (78 habilidades en 6 áreas), nivel alto.',
   vacio: 'Juego en cero, como recién instalado.',

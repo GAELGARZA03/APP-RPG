@@ -32,6 +32,7 @@ import {
   completeDaily,
   completeQuest,
   getTaskDetail,
+  meetsEvidence,
   skipSideQuest,
   toggleStep,
   undoHabit,
@@ -196,11 +197,14 @@ export function TaskDetail(props: {
     if (outcome.xp > 0 || outcome.act || outcome.blocked) report(outcome)
   }
 
-  /** El jefe se completa solo al agregar la evidencia si ya tenía todos sus objetivos marcados. */
+  /** Si la misión pide evidencia y ya tenía todos sus objetivos marcados, se completa sola al agregarla. */
   async function evidenceAdded() {
-    setNeedsEvidence(false)
     const current = await getTaskDetail(db, taskRef, today)
-    if (!current || current.kind !== 'sideQuest' || !current.boss || current.done || current.lock) return
+    if (!current || !meetsEvidence(current.evidenceRule, current.evidence)) return
+    setNeedsEvidence(false)
+    if (current.kind !== 'sideQuest' || !current.evidenceRule || current.done || current.skipped || current.lock) return
+    // En una misión de práctica solo la última sesión pide evidencia; una foto antes no adelanta sesiones.
+    if (current.sessions && (current.sessions.today || current.sessions.done + 1 < current.sessions.total)) return
     const stepCount = current.task.steps?.length ?? 0
     if (needsEvidence || (stepCount > 0 && current.stepsDone.length === stepCount)) {
       report(await completeQuest(db, current.task.id))
@@ -249,9 +253,9 @@ export function TaskDetail(props: {
             animate={{ opacity: 1, transition: { delay: 0.06, duration: 0.18 } }}
             className="flex min-h-0 flex-col"
           >
-            <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-5">
+            <div className="flex min-h-0 flex-col gap-5 overflow-x-hidden overflow-y-auto overscroll-contain p-5 wrap-break-word">
               <header className="flex items-start justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {view.boss ? (
                     <Badge tone="ember">
                       <Skull aria-hidden />
@@ -270,7 +274,8 @@ export function TaskDetail(props: {
                     </Badge>
                   )}
                   {view.campaign && (
-                    <Badge>
+                    // Un nombre largo pasa al siguiente renglón; si no, ensancharía la tarjeta y se movería de lado.
+                    <Badge className="max-w-full shrink rounded-xl whitespace-normal [&_svg]:shrink-0">
                       <Flag aria-hidden />
                       {view.actLabel ? `${view.campaign} · ${view.actLabel}` : view.campaign}
                     </Badge>
@@ -417,7 +422,7 @@ export function TaskDetail(props: {
                             >
                               {checked && <Check aria-hidden className="size-4" strokeWidth={3} />}
                             </span>
-                            <span className={cn('pt-0.5', checked && 'text-muted line-through decoration-signal/60')}>
+                            <span className={cn('min-w-0 pt-0.5', checked && 'text-muted line-through decoration-signal/60')}>
                               {step}
                             </span>
                           </button>
@@ -522,12 +527,14 @@ export function TaskDetail(props: {
                   <EvidenceSection
                     taskRef={taskRef}
                     evidence={view.evidence}
-                    required={view.boss}
+                    rule={resolved ? null : view.evidenceRule}
+                    boss={view.boss}
                     onAdded={() => void evidenceAdded()}
                   />
                   {needsEvidence && (
                     <p role="alert" className="mt-2 text-sm text-ember">
-                      Para derrotar al jefe, agrega al menos una foto o una nota.
+                      Para {view.boss ? 'derrotar al jefe' : 'completar la misión'}, agrega al menos una foto o{' '}
+                      {view.evidenceRule === 'media' ? 'un video' : 'una nota'}.
                     </p>
                   )}
                 </div>

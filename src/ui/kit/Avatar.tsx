@@ -1,4 +1,5 @@
 import { UserRound } from 'lucide-react'
+import { decodeImage } from '../images'
 import { cn } from './cn'
 
 /** Foto de perfil redonda con anillo del color principal. Sin foto, muestra la inicial o un icono. */
@@ -26,7 +27,7 @@ export function Avatar({ photo, name, size = 'md' }: { photo: string | null; nam
 
 /** Recorta la imagen al centro en un cuadrado de 256 px y la comprime como JPEG. */
 export async function imageFileToAvatar(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file)
+  const bitmap = await decodeImage(file)
   const side = Math.min(bitmap.width, bitmap.height)
   const canvas = document.createElement('canvas')
   canvas.width = 256

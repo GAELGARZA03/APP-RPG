@@ -81,9 +81,9 @@ function DueRow(props: {
             <span className={cn('text-xs font-semibold', item.overdue ? 'text-ember' : 'text-gold')}>{item.label}</span>
             <DifficultyPips value={item.quest.difficulty} />
             {item.campaign && (
-              <Badge>
+              <Badge className="max-w-full shrink [&_svg]:shrink-0">
                 <Flag aria-hidden />
-                {item.campaign}
+                <span className="min-w-0 truncate">{item.campaign}</span>
               </Badge>
             )}
           </span>

@@ -12,6 +12,8 @@ export interface Draft {
   missions: DraftItem[]
   boss: DraftItem
   habits: DraftItem[]
+  /** El jugador aceptó subir foto o video para completar las misiones. */
+  askEvidence: boolean
 }
 
 export type Step =
@@ -51,6 +53,7 @@ export function toDraft(design: CampaignDesign): Draft {
     boss: item(design.boss, true),
     // Los hábitos sugeridos empiezan desmarcados: si se aceptan, se agregan a la libreta.
     habits: design.habits.map((habit) => item(habit, false)),
+    askEvidence: false,
   }
 }
 

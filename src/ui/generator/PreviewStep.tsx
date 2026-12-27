@@ -1,13 +1,13 @@
 // Paso final del generador: vista previa editable del diseño antes de crear la campaña.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Clock, Flag, Hourglass, Lock, Network, RotateCcw, Skull, Target } from 'lucide-react'
+import { Camera, Clock, Flag, Hourglass, Lock, Network, RotateCcw, Skull, Target } from 'lucide-react'
 import { db } from '../../data/appDb'
 import { getWorkload, WEEKLY_HOURS_LIMIT } from '../../data/gameStore'
 import { Badge } from '../kit/Badge'
 import { Button } from '../kit/Button'
 import { SectionLabel } from '../kit/Card'
 import { cn } from '../kit/cn'
-import { DifficultyPips, Field, Input } from '../kit/controls'
+import { DifficultyPips, Field, Input, Switch } from '../kit/controls'
 import { MissionEditor } from './MissionEditor'
 import { chosen, type Draft, type DraftItem } from './draft'
 
@@ -110,10 +110,38 @@ export function PreviewStep(props: {
         </ol>
       </section>
 
+      <section
+        aria-label="Evidencia"
+        className={cn(
+          'flex items-start gap-3 rounded-2xl border p-3.5 text-sm leading-snug',
+          draft.askEvidence ? 'border-signal/40 bg-signal/[0.07]' : 'border-white/[0.08] bg-void/40',
+        )}
+      >
+        <Camera aria-hidden className={cn('mt-0.5 size-5 shrink-0', draft.askEvidence ? 'text-signal' : 'text-muted')} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="font-semibold">¿Quieres comprobar que cumples?</p>
+          <p className="text-muted">
+            {draft.askEvidence
+              ? 'Las misiones no se completan hasta que subas una foto o un video. Apágalo en las que no quieras; en las siguientes fases, la IA elige cuáles se pueden demostrar.'
+              : 'Para cumplir mejor, cada misión puede pedirte una foto o un video antes de completarse. Lo puedes cambiar después.'}
+          </p>
+        </div>
+        <Switch
+          checked={draft.askEvidence}
+          onChange={(askEvidence) => onChange((current) => ({ ...current, askEvidence }))}
+          label="Pedir foto o video para completar las misiones"
+        />
+      </section>
+
       <section aria-label="Misiones de la Fase 1" className="flex flex-col gap-2">
         <SectionLabel>Misiones de la Fase 1 · {chosen(draft.missions).length}</SectionLabel>
         {draft.missions.map((item) => (
-          <MissionEditor key={item.key} item={item} onChange={changeItem('missions', item.key)} />
+          <MissionEditor
+            key={item.key}
+            item={item}
+            askEvidence={draft.askEvidence}
+            onChange={changeItem('missions', item.key)}
+          />
         ))}
       </section>
 
@@ -123,9 +151,13 @@ export function PreviewStep(props: {
           item={draft.boss}
           boss
           optional={false}
+          askEvidence={draft.askEvidence}
           onChange={(changes) => onChange((current) => ({ ...current, boss: { ...current.boss, ...changes } }))}
         />
-        <p className="text-xs text-muted">Da el doble de XP y pide una foto o una nota como evidencia.</p>
+        <p className="text-xs text-muted">
+          Da el doble de XP y pide una foto o {draft.askEvidence && draft.boss.proof !== false ? 'un video' : 'una nota'}{' '}
+          como evidencia.
+        </p>
       </section>
 
       {draft.design.skills.leaves.length > 0 && (

@@ -409,6 +409,30 @@ it.runIf(building)('escenario arbol', async () => {
   await exportScenario(db, 'arbol')
 })
 
+/** Una campaña que pide foto o video, con nombre largo, y un hábito de nombre largo. */
+it.runIf(building)('escenario evidencia', async () => {
+  const db = new GameDatabase('escenario-evidencia')
+  const campaign = await acceptCampaignPlan(
+    db,
+    {
+      ...guitarDesign,
+      campaign: 'Siete días de fuego: auditoría completa de Real Life RPG',
+      // La segunda misión no se puede demostrar con una foto, así que no la pide.
+      missions: guitarDesign.missions.map((mission, index) => ({ ...mission, proof: index !== 1 })),
+      habits: [],
+      askEvidence: true,
+    },
+    ago(1),
+  )
+  await createHabit(
+    db,
+    { title: 'Llenar tu termo y tomar dos vasos de agua antes de salir de casa', difficulty: 1, emoji: '💧' },
+    ago(3),
+  )
+  expect((await getCampaign(db, campaign.id))!.sideQuests[0].evidenceRule).toBe('media')
+  await exportScenario(db, 'evidencia')
+})
+
 /** Lunes de la semana pasada y un día de juego a mediodía. */
 const lastWeekStart = () => addDays(weekStartOf(gameDayOf(new Date())), -7)
 const noonOf = (day: GameDay) => {

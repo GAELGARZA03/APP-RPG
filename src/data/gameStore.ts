@@ -9,6 +9,7 @@ export {
   MAX_VIDEO_SECONDS,
   MAX_VIDEOS,
 } from './store/shared'
+export { meetsEvidence } from './store/shared'
 export { getMediaUsage, getVideoBlob } from './store/media'
 export { dueLabel, DUE_SOON_DAYS, getDueQuests } from './store/due'
 export { getNotificationPlan, NOTIFICATION_IDS, SLOTS_BY_LEVEL } from './store/notificationPlan'
@@ -17,7 +18,7 @@ export { clearInbox, countUnread, deleteInboxItem, getInbox, markInboxRead, sync
 export type { DueQuest } from './store/due'
 export { formatClock, getHabitStats, habitAnalysisInput, MIN_TIME_SAMPLES, WEEKDAY_NAMES } from './store/habitStats'
 export type { HabitInsight, HabitStats } from './store/habitStats'
-export type { ActCompletion, Outcome, TaskChanges, TaskInput, TaskRef } from './store/shared'
+export type { ActCompletion, EvidenceRule, Outcome, TaskChanges, TaskInput, TaskRef } from './store/shared'
 export { getHud, getStreakHistory, getWeek } from './store/hud'
 export { estimateWeeklyHours, getWorkload, WEEKLY_HOURS_LIMIT } from './store/workload'
 export type { Workload } from './store/workload'
@@ -63,7 +64,7 @@ export {
   getCampaign,
   getCampaignProgress,
   getMissions,
-  renameCampaign,
+  updateCampaign,
   resetProgress,
 } from './store/campaigns'
 export type {

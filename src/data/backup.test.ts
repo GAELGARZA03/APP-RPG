@@ -95,8 +95,11 @@ describe('Respaldo', () => {
   })
 
   it('incluye actos, análisis, habilidades, bitácora y misión del día', async () => {
-    const campaign = await acceptCampaignPlan(source, guitarDesign, noon)
+    const missions = guitarDesign.missions.map((mission, index) => ({ ...mission, proof: index > 0 }))
+    const campaign = await acceptCampaignPlan(source, { ...guitarDesign, missions, askEvidence: true }, noon)
     const [quest] = (await getCampaign(source, campaign.id))!.sideQuests
+    // La opción de evidencia de la campaña y de cada misión también viaja en el respaldo.
+    expect([campaign.askEvidence, quest.askEvidence]).toEqual([true, false])
     await skipSideQuest(source, quest.id, noon)
     await addEvidence(source, { kind: 'sideQuest', id: quest.id }, { photo: 'data:image/jpeg;base64,AAAA' }, noon)
     await addEvidence(source, { kind: 'sideQuest', id: quest.id }, { note: 'Ya lo sabía' }, noon)

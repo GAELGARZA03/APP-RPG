@@ -171,6 +171,7 @@ const dataSchema = z.object({
       analysis: analysis.optional(),
       brief: brief.optional(),
       skillId: id.optional(),
+      askEvidence: z.boolean().optional(),
     }),
   ),
   sideQuests: z.array(
@@ -191,6 +192,7 @@ const dataSchema = z.object({
       sessionDays: z.array(day).max(30).optional(),
       stepsDay: day.optional(),
       due: z.object({ day, time: time.optional() }).optional(),
+      askEvidence: z.boolean().optional(),
       undoCount: z.number().int().nonnegative().optional(),
     }),
   ),

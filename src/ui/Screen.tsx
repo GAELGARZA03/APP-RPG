@@ -57,7 +57,7 @@ export function Screen(props: {
         className={
           props.fixed
             ? 'relative min-h-0 flex-1 overflow-hidden'
-            : 'min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom)+1.5rem)]'
+            : 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom)+1.5rem)]'
         }
       >
         {props.children}

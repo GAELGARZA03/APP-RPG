@@ -104,7 +104,7 @@ export function Sheet(props: { labelledBy: string; focusSheet?: boolean; onClose
       tabIndex={-1}
       className="sheet mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-md overflow-hidden rounded-t-[2rem] border border-b-0 border-white/[0.08] bg-panel p-0 text-ink outline-none transition-transform"
     >
-      <div className="relative max-h-[92dvh] overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+      <div className="relative max-h-[92dvh] overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
         <div
           aria-hidden
           onPointerDown={startDrag}

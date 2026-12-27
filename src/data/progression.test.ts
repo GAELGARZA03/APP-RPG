@@ -33,6 +33,7 @@ import {
   skipSideQuest,
   toggleStep,
   undoSideQuest,
+  updateCampaign,
   updateSideQuest,
 } from './gameStore'
 import { getAiSettings } from './settings'
@@ -412,6 +413,66 @@ describe('Objetivos marcables', () => {
     expect(await toggleStep(db, ref, 1, day(1))).toMatchObject({ ok: false, blocked: 'evidence' })
     expect((await db.sideQuests.get(boss.id))?.stepsDone).toEqual([0, 1])
     expect((await db.sideQuests.get(boss.id))?.completedDay).toBeNull()
+  })
+})
+
+describe('Evidencia obligatoria', () => {
+  /** Campaña de un acto que pide evidencia; la segunda misión no se puede demostrar. */
+  async function demanding() {
+    const missions = guitarDesign.missions.map((mission, index) => ({ ...mission, proof: index !== 1 }))
+    const campaign = await acceptCampaignPlan(
+      db,
+      { ...guitarDesign, acts: [guitarDesign.acts[0]], missions, habits: [], askEvidence: true },
+      day(0),
+    )
+    return view(campaign.id)
+  }
+
+  it('las misiones piden foto o video (una nota no basta), salvo las que no se pueden demostrar', async () => {
+    const campaign = await demanding()
+    const [tune, chords] = campaign.sideQuests
+    expect(campaign.sideQuests.map((quest) => quest.evidenceRule)).toEqual(['media', null, 'media', 'media'])
+
+    const blocked = { ok: false, xp: 0, blocked: 'evidence', media: true }
+    expect(await completeQuest(db, tune.id, day(0))).toEqual(blocked)
+    await addEvidence(db, { kind: 'sideQuest', id: tune.id }, { note: 'Ya quedó' }, day(0))
+    expect(await completeQuest(db, tune.id, day(0))).toEqual(blocked)
+    expect(await db.xpEvents.count()).toBe(0)
+    await addEvidence(db, { kind: 'sideQuest', id: tune.id }, { photo: PHOTO }, day(0))
+    expect(await completeQuest(db, tune.id, day(0))).toMatchObject({ ok: true, xp: 20 })
+
+    expect(await completeQuest(db, chords.id, day(0))).toMatchObject({ ok: true })
+  })
+
+  it('se puede apagar en toda la campaña o en una sola misión, y prender en una suelta', async () => {
+    const campaign = await demanding()
+    const [tune, , progression] = campaign.sideQuests
+    await updateSideQuest(db, tune.id, { askEvidence: false })
+    expect(await completeQuest(db, tune.id, day(0))).toMatchObject({ ok: true })
+
+    await updateCampaign(db, campaign.id, { askEvidence: false })
+    expect(await completeQuest(db, progression.id, day(0))).toMatchObject({ ok: true })
+    // El jefe sigue pidiendo su evidencia de siempre.
+    expect((await view(campaign.id)).sideQuests.find((quest) => quest.boss)?.evidenceRule).toBe('any')
+
+    const loose = await createSideQuest(db, { title: 'Ordenar el cuarto', difficulty: 1, askEvidence: true }, day(0))
+    expect(await completeQuest(db, loose.id, day(0))).toMatchObject({ blocked: 'evidence', media: true })
+  })
+
+  it('una misión de práctica solo la pide en la última sesión', async () => {
+    const quest = await createSideQuest(db, { title: 'Practicar', difficulty: 2, askEvidence: true }, day(0))
+    await db.sideQuests.update(quest.id, { sessions: 2 })
+    expect(await completeQuest(db, quest.id, day(0))).toMatchObject({ ok: true, session: { done: 1, total: 2 } })
+    expect(await completeQuest(db, quest.id, day(1))).toMatchObject({ blocked: 'evidence' })
+    await addEvidence(db, { kind: 'sideQuest', id: quest.id }, { photo: PHOTO }, day(1))
+    expect(await completeQuest(db, quest.id, day(1))).toMatchObject({ ok: true, session: { done: 2, total: 2 } })
+  })
+
+  it('las campañas de antes no piden nada hasta que se prende', async () => {
+    const campaign = await guitar()
+    expect(campaign.sideQuests.map((quest) => quest.evidenceRule)).toEqual([null, null, null, 'any'])
+    await updateCampaign(db, campaign.id, { askEvidence: true })
+    expect((await view(campaign.id)).sideQuests.every((quest) => quest.evidenceRule === 'media')).toBe(true)
   })
 })
 

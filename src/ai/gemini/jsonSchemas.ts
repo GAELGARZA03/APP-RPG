@@ -17,8 +17,21 @@ const missionJsonSchema = {
     skill: text,
     principle: text,
     sessions: { type: 'integer', minimum: 1, maximum: 10 },
+    proof: { type: 'boolean' },
   },
-  required: ['title', 'difficulty', 'description', 'steps', 'estimate', 'why', 'tip', 'skill', 'principle', 'sessions'],
+  required: [
+    'title',
+    'difficulty',
+    'description',
+    'steps',
+    'estimate',
+    'why',
+    'tip',
+    'skill',
+    'principle',
+    'sessions',
+    'proof',
+  ],
 }
 
 export const QUESTIONS_JSON_SCHEMA = {

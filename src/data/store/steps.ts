@@ -61,7 +61,7 @@ export async function toggleStep(db: GameDatabase, ref: TaskRef, index: number, 
     await db.sideQuests.update(ref.id, { stepsDone: done, ...(practice ? { stepsDay: today } : {}) })
     if (!finished && done.length === count) {
       const outcome = await completeQuest(db, ref.id, now)
-      // Si el jefe aún pide evidencia, las casillas quedan marcadas y se completa al agregarla.
+      // Si falta la evidencia, las casillas quedan marcadas y se completa al agregarla.
       return outcome.ok || outcome.blocked ? outcome : { ok: true, xp: 0 }
     }
     return { ok: true, xp: 0 }

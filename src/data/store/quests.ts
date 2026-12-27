@@ -10,6 +10,8 @@ import {
   type TaskInput,
   allSteps,
   allTables,
+  evidenceRule,
+  meetsEvidence,
   sessionsOf,
 } from './shared'
 import { pruneSkills } from './skills'
@@ -22,7 +24,7 @@ export async function addQuest(db: GameDatabase, fields: Omit<SideQuest, 'id' | 
 
 export async function createSideQuest(
   db: GameDatabase,
-  input: TaskInput & { campaignId?: string | null; due?: QuestDue | null },
+  input: TaskInput & { campaignId?: string | null; due?: QuestDue | null; askEvidence?: boolean },
   now = new Date(),
 ): Promise<SideQuest> {
   return db.transaction('rw', db.campaigns, db.sideQuests, async () => {
@@ -55,6 +57,7 @@ export async function createSideQuest(
       ...(input.tip ? { tip: input.tip } : {}),
       ...(input.skillId ? { skillId: input.skillId } : {}),
       ...(input.due ? { due: input.due } : {}),
+      ...(input.askEvidence !== undefined ? { askEvidence: input.askEvidence } : {}),
       ...(actId ? { actId } : {}),
       campaignId,
       createdAt: now.getTime(),
@@ -66,7 +69,7 @@ export async function createSideQuest(
 export async function updateSideQuest(
   db: GameDatabase,
   id: string,
-  { due, ...rest }: TaskChanges & { due?: QuestDue | null },
+  { due, ...rest }: TaskChanges & { due?: QuestDue | null; askEvidence?: boolean },
 ): Promise<void> {
   await db.transaction('rw', db.sideQuests, async () => {
     const quest = await db.sideQuests.get(id)
@@ -126,7 +129,7 @@ async function actCompletion(
   }
 }
 
-/** Completa una Side Quest respetando el bloqueo de actos y la evidencia de la misión jefe. */
+/** Completa una Side Quest respetando el bloqueo de actos y la evidencia que pida. */
 export async function completeQuest(db: GameDatabase, id: string, now = new Date()): Promise<Outcome> {
   const today = gameDayOf(now)
 
@@ -136,10 +139,6 @@ export async function completeQuest(db: GameDatabase, id: string, now = new Date
 
     const before = await campaignContext(db, quest)
     if (before?.state.locks.get(id)) return { ...FAILED, blocked: 'locked' as const }
-    if (quest.boss && (await db.evidence.where('taskId').equals(id).count()) === 0) {
-      return { ...FAILED, blocked: 'evidence' as const, boss: true }
-    }
-
     // Misión de práctica: una sesión por día; la última la completa.
     const total = sessionsOf(quest)
     const sessionDays = quest.sessionDays ?? []
@@ -161,6 +160,17 @@ export async function completeQuest(db: GameDatabase, id: string, now = new Date
           ...(quest.skillId ? { skillId: quest.skillId } : {}),
         })
         return { ok: true, xp, session: { done: sessionDays.length + 1, total } }
+      }
+    }
+
+    // La evidencia se pide al completar: en una misión de práctica, solo en la última sesión.
+    const rule = evidenceRule(quest, before?.campaign)
+    if (rule && !meetsEvidence(rule, await db.evidence.where('taskId').equals(id).toArray())) {
+      return {
+        ...FAILED,
+        blocked: 'evidence' as const,
+        ...(rule === 'media' ? { media: true } : {}),
+        ...(quest.boss ? { boss: true } : {}),
       }
     }
 

@@ -37,6 +37,8 @@ const missionSchema = detailSchema.extend({
     .number()
     .catch(1)
     .transform((value) => Math.min(10, Math.max(1, Math.round(value) || 1))),
+  /** Si el modelo no lo dice, se asume que sí: el jugador puede apagarlo en cada misión. */
+  proof: z.boolean().catch(true),
 })
 
 export const questionsSchema = z.object({

@@ -175,6 +175,7 @@ export function GeneratorSheet(props: {
         missions: chosen(current.missions),
         boss: { ...boss, title: boss.title.trim() || current.design.boss.title },
         habits: chosen(current.habits),
+        askEvidence: current.askEvidence,
       })
       forget()
       onCreated({ id: campaign.id, title })

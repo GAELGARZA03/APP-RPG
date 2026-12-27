@@ -6,14 +6,17 @@ import type { Evidence } from '../data/db'
 import {
   addEvidence,
   deleteEvidence,
+  type EvidenceRule,
   MAX_NOTE_LENGTH,
   MAX_PHOTOS_PER_TASK,
   MAX_VIDEOS,
+  meetsEvidence,
   type TaskRef,
 } from '../data/gameStore'
 import { useBack } from './backStack'
 import { VideoThumb, VideoViewer } from './media/MediaTiles'
 import { isVideoFile, readMediaFiles } from './media/readMedia'
+import { Badge } from './kit/Badge'
 import { Button } from './kit/Button'
 import { SectionLabel } from './kit/Card'
 import { Textarea } from './kit/controls'
@@ -69,11 +72,12 @@ export function PhotoViewer({
 export function EvidenceSection(props: {
   taskRef: TaskRef
   evidence: Evidence[]
-  /** La misión jefe no se completa sin al menos una foto o una nota. */
-  required: boolean
+  /** Lo que pide para completarse: foto o video, cualquiera (también una nota) o nada. */
+  rule: EvidenceRule
+  boss: boolean
   onAdded?: () => void
 }) {
-  const { taskRef, evidence, required, onAdded } = props
+  const { taskRef, evidence, rule, boss, onAdded } = props
   const camera = useRef<HTMLInputElement>(null)
   const videoCamera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
@@ -133,10 +137,11 @@ export function EvidenceSection(props: {
     <section aria-label="Bitácora de la misión" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <SectionLabel icon={NotebookPen}>Bitácora</SectionLabel>
-        {required && evidence.length === 0 && (
-          <span className="rounded-full bg-ember/15 px-2 py-0.5 text-[11px] font-semibold text-ember">
-            El jefe pide evidencia
-          </span>
+        {!meetsEvidence(rule, evidence) && (
+          <Badge tone="ember">
+            <Camera aria-hidden />
+            {rule === 'media' ? 'Pide foto o video' : boss ? 'El jefe pide evidencia' : 'Pide evidencia'}
+          </Badge>
         )}
       </div>
 
@@ -210,7 +215,7 @@ export function EvidenceSection(props: {
             size="sm"
             disabled={busy || photoRoom <= 0}
             onClick={() => camera.current?.click()}
-            className="min-h-11 px-1"
+            className="min-h-11 gap-1 px-1"
           >
             <Camera aria-hidden />
             Foto
@@ -219,7 +224,7 @@ export function EvidenceSection(props: {
             size="sm"
             disabled={busy || videoRoom <= 0}
             onClick={() => videoCamera.current?.click()}
-            className="min-h-11 px-1"
+            className="min-h-11 gap-1 px-1"
           >
             <Video aria-hidden />
             Video
@@ -228,12 +233,12 @@ export function EvidenceSection(props: {
             size="sm"
             disabled={busy || (photoRoom <= 0 && videoRoom <= 0)}
             onClick={() => gallery.current?.click()}
-            className="min-h-11 px-1"
+            className="min-h-11 gap-1 px-1"
           >
             {busy ? <LoaderCircle aria-hidden className="animate-spin" /> : <ImagePlus aria-hidden />}
             Galería
           </Button>
-          <Button size="sm" onClick={() => setWriting(true)} className="min-h-11 px-1">
+          <Button size="sm" onClick={() => setWriting(true)} className="min-h-11 gap-1 px-1">
             <NotebookPen aria-hidden />
             Nota
           </Button>

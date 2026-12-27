@@ -354,6 +354,7 @@ export async function applyAdjustment(
             ...(adjustment.principle ? { principle: adjustment.principle } : {}),
             campaignId: quest.campaignId,
             ...(quest.actId ? { actId: quest.actId } : {}),
+            ...(quest.askEvidence !== undefined ? { askEvidence: quest.askEvidence } : {}),
             ...(quest.skillId ? { skillId: quest.skillId } : {}),
             createdAt: now.getTime() + index,
             createdDay: quest.createdDay,

@@ -444,6 +444,13 @@ describe('Generar el siguiente acto', () => {
     expect(input).toContain('¿Nivel? → Principiante')
   })
 
+  it('dice qué misiones se pueden demostrar; si el modelo no lo dice, se asume que sí', async () => {
+    const { proof: _proof, ...silent } = actTwoMissions[0]
+    const missions = [silent, { ...actTwoMissions[1], proof: false }]
+    const result = await generateAct(replying(interactionReply({ missions })), { ...credentials, brief, thinking: 'medium' })
+    expect(result.map((mission) => mission.proof)).toEqual([true, false])
+  })
+
   it('devuelve las misiones validadas y rechaza una lista vacía', async () => {
     const request = replying(interactionReply({ missions: actTwoMissions }))
 
