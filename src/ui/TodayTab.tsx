@@ -14,6 +14,7 @@ import {
   type TodayHabit,
 } from '../data/gameStore'
 import type { GameDay } from '../game/gameDay'
+import { useDoneLast } from './celebrate/useDoneLast'
 import { DailyCard } from './DailyCard'
 import { DueCard } from './DueCard'
 import { HudCard, StreakCard } from './HudCard'
@@ -44,6 +45,8 @@ export function TodayTab(props: {
   const habits = useLiveQuery(() => getTodayHabits(db, today), [today])
   const week = useLiveQuery(() => getWeek(db, today), [today])
   const wallet = useLiveQuery(() => getWallet(db), [])
+  // Los hábitos hechos bajan al final de la lista.
+  const ordered = useDoneLast(habits, (habit) => habit.doneToday)
 
   async function toggle(habit: TodayHabit) {
     if (habit.doneToday) await undoHabit(db, habit.id)
@@ -96,7 +99,7 @@ export function TodayTab(props: {
           </p>
         )}
         <ul className="mb-3 flex flex-col gap-2">
-          {habits?.map((habit) => (
+          {ordered?.map((habit) => (
             <TaskRow
               key={habit.id}
               layoutId={`task-${habit.id}`}

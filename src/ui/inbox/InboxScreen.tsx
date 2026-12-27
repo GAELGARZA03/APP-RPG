@@ -101,7 +101,7 @@ function InboxRow(props: { item: InboxItem; now: number; onOpen: () => void }) {
   return (
     // Sin animación al abrir (todas aparecen ya en su lugar); al borrar, la fila se va hacia la izquierda.
     <motion.li
-      exit={{ opacity: 0, x: -120, transition: { duration: 0.18, ease: 'easeIn' } }}
+      exit={{ opacity: 0, x: -120, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
       className="relative overflow-hidden rounded-2xl"
     >
       {/* Detrás de la fila: el botón de borrar que aparece al deslizar. */}

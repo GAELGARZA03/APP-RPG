@@ -1,5 +1,6 @@
 import { Check, Coins, Flame, Shield, X } from 'lucide-react'
 import { motion } from 'motion/react'
+import { useLayoutEffect, useState } from 'react'
 import type { ProfileSettings } from '../data/db'
 import type { Hud, WeekDay } from '../data/gameStore'
 import { Avatar } from './kit/Avatar'
@@ -99,7 +100,25 @@ function DayIcon({ status }: { status: WeekDay['status'] }) {
   return null
 }
 
+/** Lo último que se vio de la racha: así se celebra también si el avance fue desde otra pestaña. */
+let seenStreak: { streak: number; fulfilled: boolean } | null = null
+
+/** Sube de uno en uno cada vez que la racha avanza; 0 mientras no haya nada que celebrar. */
+function useIgnition(hud: Hud): number {
+  const [ignition, setIgnition] = useState(0)
+  useLayoutEffect(() => {
+    const seen = seenStreak
+    seenStreak = { streak: hud.streak, fulfilled: hud.todayFulfilled }
+    if (seen && (hud.streak > seen.streak || (hud.todayFulfilled && !seen.fulfilled))) {
+      setIgnition((value) => value + 1)
+    }
+  }, [hud.streak, hud.todayFulfilled])
+  return ignition
+}
+
 export function StreakCard({ hud, week, onInfo }: { hud: Hud; week: WeekDay[] | undefined; onInfo: () => void }) {
+  const ignition = useIgnition(hud)
+
   return (
     <motion.section
       aria-label="Racha"
@@ -108,16 +127,40 @@ export function StreakCard({ hud, week, onInfo }: { hud: Hud; week: WeekDay[] | 
       className={cn(cardSurface, 'cursor-pointer p-5')}
     >
       <div className="flex items-center gap-4">
-        <motion.div
-          animate={hud.todayFulfilled ? { scale: [1, 1.12, 1] } : { scale: 1 }}
-          transition={{ duration: 0.6 }}
-          className="grid size-16 shrink-0 place-items-center rounded-2xl bg-signal/15 shadow-[0_0_34px_-8px_var(--color-signal)]"
-        >
-          <Flame aria-hidden className="size-9 text-signal" strokeWidth={2.2} />
-        </motion.div>
+        <div className="relative grid size-16 shrink-0 place-items-center rounded-2xl bg-signal/15 shadow-[0_0_34px_-8px_var(--color-signal)]">
+          {ignition > 0 && (
+            <motion.span
+              key={`ring-${ignition}`}
+              aria-hidden
+              className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-signal"
+              initial={{ scale: 1, opacity: 1 }}
+              animate={{ scale: 1.9, opacity: 0 }}
+              transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
+            />
+          )}
+          <motion.span
+            key={ignition}
+            animate={ignition > 0 ? { scale: [1, 1.5, 1], rotate: [0, -12, 8, 0] } : { scale: 1, rotate: 0 }}
+            transition={{ duration: 0.7 }}
+          >
+            <Flame
+              aria-hidden
+              className={cn('size-9 text-signal', hud.todayFulfilled && 'fill-signal/40')}
+              strokeWidth={2.2}
+            />
+          </motion.span>
+        </div>
         <div className="flex-1">
           <p className="font-display text-5xl leading-none font-bold text-signal tabular-nums">
-            {String(hud.streak).padStart(2, '0')}
+            <motion.span
+              key={ignition}
+              initial={ignition > 0 ? { y: '0.6em', opacity: 0 } : false}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.15, type: 'spring', stiffness: 380, damping: 16 }}
+              className="inline-block"
+            >
+              {String(hud.streak).padStart(2, '0')}
+            </motion.span>
           </p>
           <p className="font-display text-base font-medium text-signal/90">
             {hud.streak === 1 ? 'día de racha' : 'días de racha'}
@@ -140,9 +183,14 @@ export function StreakCard({ hud, week, onInfo }: { hud: Hud; week: WeekDay[] | 
                 )}
               >
                 <span className={cn('text-xs font-semibold', isToday ? 'text-signal' : 'text-muted')}>{day.label}</span>
-                <span className={cn('grid size-7 place-items-center rounded-full border-2', DAY_STYLES[day.status])}>
+                <motion.span
+                  key={isToday ? ignition : 0}
+                  animate={isToday && ignition > 0 ? { scale: [1, 1.5, 1] } : { scale: 1 }}
+                  transition={{ delay: 0.35, duration: 0.45 }}
+                  className={cn('grid size-7 place-items-center rounded-full border-2', DAY_STYLES[day.status])}
+                >
                   <DayIcon status={day.status} />
-                </span>
+                </motion.span>
               </li>
             )
           })}

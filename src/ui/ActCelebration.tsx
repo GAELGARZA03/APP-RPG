@@ -63,8 +63,8 @@ export function ActCelebration(props: {
             />
           ))}
           <motion.div
-            initial={{ rotate: -20, scale: 0 }}
-            animate={{ rotate: 0, scale: 1 }}
+            initial={{ rotate: -20, scale: 0.5, opacity: 0 }}
+            animate={{ rotate: 0, scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 260, damping: 12, delay: 0.1 }}
             className="grid size-24 place-items-center rounded-full bg-signal text-on-signal shadow-[0_0_50px_-6px_var(--color-signal)]"
           >

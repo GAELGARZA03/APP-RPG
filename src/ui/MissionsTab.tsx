@@ -29,6 +29,7 @@ import {
 } from '../data/gameStore'
 import { gameDayOf } from '../game/gameDay'
 import { baseXp } from '../game/rules'
+import { useDoneLast } from './celebrate/useDoneLast'
 import { Button } from './kit/Button'
 import { Card, cardSurface } from './kit/Card'
 import { cn } from './kit/cn'
@@ -53,6 +54,8 @@ export function MissionsTab(props: {
     else onOutcome(await completeQuest(db, quest.id), { kind: 'sideQuest', id: quest.id }, false)
   }
 
+  // Las side quests hechas bajan al final de la lista.
+  const loose = useDoneLast(missions?.looseSideQuests, (quest) => quest.completedDay !== null)
   if (!missions) return null
   // Una campaña está completada cuando no le queda ningún acto abierto (y tiene al menos una misión).
   const isFinished = (campaign: CampaignView) => campaign.currentAct === null && campaign.sideQuests.length > 0
@@ -102,7 +105,7 @@ export function MissionsTab(props: {
         )}
         {missions.looseSideQuests.length > 0 && (
           <ul className="mb-3 flex flex-col gap-2">
-            {missions.looseSideQuests.map((quest) => (
+            {loose?.map((quest) => (
               <TaskRow
                 key={quest.id}
                 layoutId={`task-${quest.id}`}

@@ -1,5 +1,7 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
+import { animateOut } from './animateOut'
+import { useCloser } from './backStack'
 
 /** Hojas y detalles abiertos a la vez: mientras haya alguno, la página de atrás no se desplaza. */
 let openSheets = 0
@@ -24,8 +26,8 @@ export function useScrollLock() {
 export function Sheet(props: { labelledBy: string; focusSheet?: boolean; onClose: () => void; children: ReactNode }) {
   const { labelledBy, focusSheet = false, onClose, children } = props
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const drag = useRef<{ startY: number } | null>(null)
-  const [offset, setOffset] = useState(0)
+  const drag = useRef<{ startY: number; lastY: number; lastTime: number; velocity: number } | null>(null)
+  const closing = useRef(false)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -36,19 +38,53 @@ export function Sheet(props: { labelledBy: string; focusSheet?: boolean; onClose
 
   useScrollLock()
 
+  /** Baja la hoja antes de quitarla. */
+  function requestClose() {
+    if (closing.current) return
+    closing.current = true
+    animateOut(
+      dialogRef.current,
+      { transform: 'translateY(100%)' },
+      200,
+      () => {
+        closing.current = false
+        onClose()
+      },
+      true,
+    )
+  }
+  useCloser('sheet', requestClose)
+
+  // Mientras el dedo está abajo, la hoja se mueve directo en el DOM: sin volver a dibujar en cada movimiento.
   function startDrag(event: PointerEvent<HTMLDivElement>) {
-    drag.current = { startY: event.clientY }
+    drag.current = { startY: event.clientY, lastY: event.clientY, lastTime: event.timeStamp, velocity: 0 }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
-    if (drag.current) setOffset(Math.max(0, event.clientY - drag.current.startY))
+    const state = drag.current
+    const dialog = dialogRef.current
+    if (!state || !dialog) return
+    state.velocity = (event.clientY - state.lastY) / Math.max(event.timeStamp - state.lastTime, 8)
+    state.lastY = event.clientY
+    state.lastTime = event.timeStamp
+    dialog.style.transition = 'none'
+    dialog.style.transform = `translateY(${Math.max(0, event.clientY - state.startY)}px)`
   }
-  function endDrag() {
-    if (!drag.current) return
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    const state = drag.current
+    const dialog = dialogRef.current
+    if (!state || !dialog) return
     drag.current = null
-    // Si se bajó lo suficiente, se cierra; si no, regresa a su lugar.
-    if (offset > 90) onClose()
-    else setOffset(0)
+    const cancelled = event.type === 'pointercancel'
+    // Si el dedo se detuvo antes de soltar, no hubo deslizón.
+    const velocity = cancelled || event.timeStamp - state.lastTime > 50 ? 0 : state.velocity
+    const offset = state.lastY - state.startY
+    // Se cierra si bajó bastante o con un deslizón rápido; regresarla rápido hacia arriba cancela.
+    if (!cancelled && velocity > -0.2 && (offset > 90 || (velocity > 0.5 && offset > 10))) requestClose()
+    else {
+      dialog.style.transition = ''
+      dialog.style.transform = ''
+    }
   }
 
   return (
@@ -56,12 +92,16 @@ export function Sheet(props: { labelledBy: string; focusSheet?: boolean; onClose
       ref={dialogRef}
       aria-labelledby={labelledBy}
       onClose={onClose}
+      onCancel={(event) => {
+        if (event.target !== dialogRef.current) return
+        event.preventDefault()
+        requestClose()
+      }}
       // Un toque en el fondo (fuera de la hoja) llega al propio <dialog>: cierra.
       onClick={(event) => {
-        if (event.target === dialogRef.current) onClose()
+        if (event.target === dialogRef.current) requestClose()
       }}
       tabIndex={-1}
-      style={offset ? { transform: `translateY(${offset}px)`, transition: 'none' } : undefined}
       className="sheet mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-md overflow-hidden rounded-t-[2rem] border border-b-0 border-white/[0.08] bg-panel p-0 text-ink outline-none transition-transform"
     >
       <div className="relative max-h-[92dvh] overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
@@ -77,7 +117,7 @@ export function Sheet(props: { labelledBy: string; focusSheet?: boolean; onClose
         </div>
         <button
           type="button"
-          onClick={onClose}
+          onClick={requestClose}
           aria-label="Cerrar"
           className="absolute top-2 right-3 z-10 grid size-10 place-items-center rounded-full text-muted active:bg-raised"
         >

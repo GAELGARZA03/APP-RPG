@@ -17,7 +17,6 @@ import {
   Star,
   Sun,
   Swords,
-  Trophy,
   type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
@@ -57,7 +56,7 @@ import { notificationsSupported, syncNotifications } from './platform/notificati
 import { ensureAiNudges } from './ai/aiNudges'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { ActCelebration } from './ui/ActCelebration'
-import { runBack } from './ui/backStack'
+import { runBack, runCloser } from './ui/backStack'
 import { FormSheet, type FormSheetProps } from './ui/FormSheet'
 import { cn } from './ui/kit/cn'
 import {
@@ -85,6 +84,7 @@ import { ProfileSheet } from './ui/settings/ProfileSheet'
 import { SettingsSectionSheet, SettingsTab, type SettingsSection } from './ui/settings/SettingsTab'
 import { TaskDetail } from './ui/TaskDetail'
 import { playComplete, playLevelUp, setSoundPack } from './ui/sound'
+import { LevelUpCelebration, type LevelUp } from './ui/celebrate/LevelUp'
 import { TodayTab } from './ui/TodayTab'
 import { useGameDay } from './ui/useGameDay'
 
@@ -241,9 +241,10 @@ export function App() {
   const [screen, setScreen] = useState<FullScreen | null>(null)
   const [celebration, setCelebration] = useState<ActCompletion | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [levelUp, setLevelUp] = useState<LevelUp | null>(null)
   const [diaryFocus, setDiaryFocus] = useState<{ day: GameDay; key: number } | undefined>(undefined)
   const previousLevel = useRef<number | null>(null)
-  const covered = screen !== null || detail !== null || celebration !== null || menuOpen
+  const covered = screen !== null || detail !== null || celebration !== null || levelUp !== null || menuOpen
 
   const closeDetail = useCallback(
     (taskId: string) => setDetail((current) => (current?.ref.id === taskId ? null : current)),
@@ -376,11 +377,7 @@ export function App() {
       playLevelUp()
       haptic('levelUp')
       const unlocked = unlocksBetween(previous, hud.level)
-      toast(`¡Subiste al nivel ${hud.level}!`, {
-        description: unlocked.length > 0 ? `Desbloqueaste: ${unlocked.join(', ')}` : undefined,
-        icon: <Trophy aria-hidden className="size-5 text-signal" />,
-        duration: 5000,
-      })
+      setLevelUp({ from: previous, to: hud.level, unlocked })
     }
     previousLevel.current = hud.level
   }, [hud])
@@ -466,10 +463,13 @@ export function App() {
   // luego la hoja, el detalle y la pantalla completa; al final vuelve a "Hoy" o minimiza la app.
   const handleBack = useRef(() => {})
   handleBack.current = () => {
-    if (runBack()) return
+    if (runBack() || runCloser('sheet')) return
     if (sheet) setSheet(null)
-    else if (detail) setDetail(null)
-    else if (screen) setScreen(null)
+    else if (detail) {
+      if (!runCloser('detail')) setDetail(null)
+    } else if (screen) {
+      if (!runCloser('screen')) setScreen(null)
+    }
     else if (tab !== 'today') setTab('today')
     else void NativeApp.minimizeApp()
   }
@@ -587,6 +587,8 @@ export function App() {
       </main>
 
       <Toaster
+        // Con la pantalla de nivel encima, los avisos le taparían el botón.
+        style={levelUp ? { visibility: 'hidden' } : undefined}
         position="bottom-center"
         offset={TOAST_OFFSET}
         mobileOffset={TOAST_OFFSET}
@@ -801,6 +803,11 @@ export function App() {
         sheet.kind !== 'streak' && (
           <FormSheet key={JSON.stringify(sheet)} {...sheetProps(sheet)} onClose={() => setSheet(null)} />
         )}
+
+      {/* Si además se cerró una fase, primero se ve esa celebración y después el nivel. */}
+      <AnimatePresence>
+        {levelUp && !celebration && <LevelUpCelebration levelUp={levelUp} onClose={() => setLevelUp(null)} />}
+      </AnimatePresence>
 
       <AnimatePresence>
         {celebration && (

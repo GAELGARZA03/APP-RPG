@@ -1,3 +1,4 @@
+import { useCloser } from './backStack'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   AlarmClock,
@@ -149,6 +150,7 @@ export function TaskDetail(props: {
     setClosing(true)
     setTimeout(() => onClose(taskRef.id), 180)
   }, [onClose, taskRef.id])
+  useCloser('detail', requestClose)
 
   // Si la misión se borra o se archiva desde la edición, el detalle se cierra.
   useEffect(() => {

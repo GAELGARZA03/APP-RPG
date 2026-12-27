@@ -88,9 +88,9 @@ export function CheckButton({ checked, onToggle, label }: { checked: boolean; on
         {checked && (
           <motion.span
             key="check"
-            initial={{ scale: 0, rotate: -45 }}
-            animate={{ scale: 1, rotate: 0 }}
-            exit={{ scale: 0 }}
+            initial={{ scale: 0.5, opacity: 0, rotate: -45 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            exit={{ scale: 0.5, opacity: 0, transition: { duration: 0.1 } }}
             transition={{ type: 'spring', stiffness: 700, damping: 22 }}
           >
             <Check aria-hidden className="size-6" strokeWidth={3} />

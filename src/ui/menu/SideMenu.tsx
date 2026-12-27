@@ -38,6 +38,7 @@ export function SideMenu({
         onClick={onClose}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
+        exit={{ opacity: 0, transition: { duration: 0.18 } }}
         className="absolute inset-0 bg-black/60"
       />
       <motion.div
@@ -48,6 +49,7 @@ export function SideMenu({
         tabIndex={-1}
         initial={{ x: '-100%' }}
         animate={{ x: 0 }}
+        exit={{ x: '-100%', transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] } }}
         transition={{ type: 'spring', stiffness: 420, damping: 40 }}
         className="absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col gap-2 border-r border-white/[0.08] bg-panel px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-2xl outline-none"
       >

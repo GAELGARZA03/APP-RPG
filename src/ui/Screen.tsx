@@ -1,6 +1,8 @@
 import { ArrowLeft } from 'lucide-react'
 import { motion } from 'motion/react'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { animateOut } from './animateOut'
+import { useCloser } from './backStack'
 import { Button } from './kit/Button'
 
 /** Pantalla completa sobre las pestañas (mapa, árbol, bitácora), con su propio botón de regreso. */
@@ -13,8 +15,22 @@ export function Screen(props: {
   fixed?: boolean
   children: ReactNode
 }) {
+  const root = useRef<HTMLDivElement>(null)
+  const closing = useRef(false)
+  /** Se va por donde llegó, y después se quita. */
+  function requestClose() {
+    if (closing.current) return
+    closing.current = true
+    animateOut(root.current, { opacity: 0, transform: 'translateY(24px)' }, 180, () => {
+      closing.current = false
+      props.onClose()
+    })
+  }
+  useCloser('screen', requestClose)
+
   return (
     <motion.div
+      ref={root}
       role="dialog"
       aria-modal="true"
       aria-label={props.title}
@@ -24,7 +40,7 @@ export function Screen(props: {
       className="screen-backdrop fixed inset-0 z-30 flex flex-col"
     >
       <header className="mx-auto flex w-full max-w-md shrink-0 items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2">
-        <Button variant="ghost" size="icon" aria-label="Volver" onClick={props.onClose}>
+        <Button variant="ghost" size="icon" aria-label="Volver" onClick={requestClose}>
           <ArrowLeft aria-hidden />
         </Button>
         <div className="min-w-0 flex-1">

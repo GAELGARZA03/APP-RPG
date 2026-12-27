@@ -1,5 +1,6 @@
 import { AlarmClock, ChevronRight, Link2, ListChecks } from 'lucide-react'
 import { motion } from 'motion/react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Difficulty } from '../../game/rules'
 import { Badge } from './Badge'
 import { cn } from './cn'
@@ -26,6 +27,13 @@ export function TaskRow(props: {
   onOpen: () => void
 }) {
   const { layoutId, title, difficulty, xp, done, stepCount, stepsDone = 0, onToggle, onOpen } = props
+  // Un barrido de luz solo al pasar a hecha, no al pintar una que ya lo estaba.
+  const wasDone = useRef(done)
+  const [sweep, setSweep] = useState(0)
+  useLayoutEffect(() => {
+    if (done && !wasDone.current) setSweep((value) => value + 1)
+    wasDone.current = done
+  }, [done])
 
   return (
     <motion.li
@@ -34,10 +42,20 @@ export function TaskRow(props: {
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 420, damping: 42 }}
       className={cn(
-        'flex items-center gap-3 rounded-2xl border bg-void/50 py-2 pl-2 transition-colors',
+        'relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-void/50 py-2 pl-2 transition-colors',
         done ? 'border-signal/30' : 'border-white/[0.06]',
       )}
     >
+      {sweep > 0 && done && (
+        <motion.span
+          key={sweep}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-signal/35 to-transparent"
+          initial={{ x: '-100%' }}
+          animate={{ x: '100%' }}
+          transition={{ duration: 0.55, ease: [0.77, 0, 0.175, 1] }}
+        />
+      )}
       <CheckButton checked={done} onToggle={onToggle} label={title} />
       <motion.button
         type="button"

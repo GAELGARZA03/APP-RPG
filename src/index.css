@@ -145,6 +145,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Mantener presionado un botón no selecciona su texto, como en una app nativa. */
+button,
+summary {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* Pantallas completas: el mismo fondo con brillo que el resto de la app. */
 .screen-backdrop {
   background:

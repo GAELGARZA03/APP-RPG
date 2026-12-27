@@ -28,3 +28,29 @@ export function useBack(active: boolean, handler: () => void) {
     }
   }, [active])
 }
+
+/** Paneles que saben cerrarse con animación, por tipo; el botón atrás cierra el más reciente. */
+type Panel = 'sheet' | 'detail' | 'screen'
+const closers: Record<Panel, Array<{ current: () => void }>> = { sheet: [], detail: [], screen: [] }
+
+export function runCloser(panel: Panel): boolean {
+  const list = closers[panel]
+  const top = list[list.length - 1]
+  if (!top) return false
+  top.current()
+  return true
+}
+
+export function useCloser(panel: Panel, close: () => void) {
+  const ref = useRef(close)
+  ref.current = close
+
+  useEffect(() => {
+    const list = closers[panel]
+    list.push(ref)
+    return () => {
+      const index = list.indexOf(ref)
+      if (index !== -1) list.splice(index, 1)
+    }
+  }, [panel])
+}
